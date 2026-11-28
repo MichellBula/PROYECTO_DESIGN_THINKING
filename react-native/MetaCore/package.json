@@ -1,10 +1,13 @@
 {
   "name": "metacore",
-  "main": "expo-router/entry",
+  "main": "index.tsx",
   "version": "1.0.0",
   "dependencies": {
     "@expo/ui": "~57.0.26",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-navigation/bottom-tabs": "^7.22.0",
+    "@react-navigation/native": "^7.5.2",
+    "@react-navigation/native-stack": "^7.21.1",
     "expo": "~57.0.32",
     "expo-constants": "~57.0.23",
     "expo-device": "~57.0.2",
@@ -13,7 +16,6 @@
     "expo-image": "~57.0.5",
     "expo-linear-gradient": "~57.0.2",
     "expo-linking": "~57.0.13",
-    "expo-router": "~57.0.30",
     "expo-splash-screen": "~57.0.11",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.3",

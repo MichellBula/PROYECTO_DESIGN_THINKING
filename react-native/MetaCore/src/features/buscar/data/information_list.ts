@@ -1,4 +1,4 @@
-import type { ProjectInfo } from "./project_info";
+import type { ProjectInfo } from "../domain/entities/ProjectInfo";
 
 // Datos estáticos de ejemplo provenientes del archivo Flutter original.
 // La visualización de iconos se resolverá cuando se traduzca la feature home.
@@ -149,7 +149,7 @@ export const projectTypes: string[] = [
 
 // La clase ProjectInfo duplicada en information_list.dart se reemplaza por
 // la interfaz compartida de project_info.ts para evitar mantener dos modelos.
-export type { ProjectInfo } from "./project_info";
+export type { ProjectInfo } from "../domain/entities/ProjectInfo";
 
 export const availableProjects: ProjectInfo[] = [
   {

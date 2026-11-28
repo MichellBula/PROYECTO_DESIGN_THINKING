@@ -1,0 +1,224 @@
+import { LinearGradient } from 'expo-linear-gradient';
+
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { AppScrollView } from '@/core/components/ui/app-scroll-view';
+
+import { BackgroundGradients } from '@/theme/theme';
+
+import { EventCard } from '@/features/home/presentation/components/EventCard';
+import { PostCard } from '@/features/home/presentation/components/PostCard';
+
+import {
+  demoEvents,
+  demoPosts,
+} from '@/features/home/data/home-demo';
+
+import { useHomeViewModel } from '@/features/home/presentation/viewmodels/useHomeViewModel';
+
+import {
+  useTheme,
+  useThemeSettings,
+} from '@/theme/useTheme';
+
+export default function HomeScreen() {
+  const theme = useTheme();
+  const { isDark } = useThemeSettings();
+
+  const {
+    showAllEvents,
+    posts,
+    visibleEvents,
+    toggleEvents,
+    toggleLike,
+    addComment,
+  } = useHomeViewModel(demoEvents, demoPosts);
+
+  return (
+    <LinearGradient
+      colors={
+        BackgroundGradients[isDark ? 'dark' : 'light']
+      }
+      locations={[0, 0.24, 0.6, 1]}
+      style={styles.container}
+    >
+      <AppScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.content}>
+
+          {/* Bienvenida */}
+
+          <View style={styles.welcome}>
+            <Text
+              style={[
+                styles.greeting,
+                { color: theme.text },
+              ]}
+            >
+              Hola, Alejandra!
+            </Text>
+
+            <Text
+              style={[
+                styles.subtitle,
+                { color: theme.textSecondary },
+              ]}
+            >
+              ¿Qué deseas hacer hoy?
+            </Text>
+          </View>
+
+          {/* Próximos eventos */}
+
+          <View style={styles.sectionHeading}>
+            <Text
+              style={[
+                styles.sectionTitle,
+                { color: theme.text },
+              ]}
+            >
+              Eventos próximos:
+            </Text>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={toggleEvents}
+            >
+              <Text
+                style={[
+                  styles.seeAll,
+                  { color: theme.primary },
+                ]}
+              >
+                {showAllEvents
+                  ? 'Ver menos'
+                  : 'Ver todos'}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View
+            style={[
+              styles.eventsCard,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            {visibleEvents.map(event => (
+              <EventCard
+                key={event.id}
+                event={event}
+              />
+            ))}
+          </View>
+
+          {/* Publicaciones */}
+
+          <Text
+            style={[
+              styles.postsHeading,
+              { color: theme.text },
+            ]}
+          >
+            Publicaciones:
+          </Text>
+
+          {posts.map(post => (
+            <PostCard
+              key={post.id}
+              post={post}
+              onToggleLike={toggleLike}
+              onAddComment={addComment}
+            />
+          ))}
+
+        </View>
+      </AppScrollView>
+    </LinearGradient>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+
+  scrollView: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    alignItems: 'center',
+    paddingBottom: 24,
+  },
+
+  content: {
+    width: '100%',
+    maxWidth: 640,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    gap: 20,
+  },
+
+  welcome: {
+    gap: 5,
+  },
+
+  greeting: {
+    fontSize: 32,
+    lineHeight: 45,
+    fontWeight: '700',
+  },
+
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+
+  sectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  sectionTitle: {
+    fontSize: 17,
+    lineHeight: 24,
+    fontWeight: '600',
+  },
+
+  seeAll: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  eventsCard: {
+    gap: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderRadius: 24,
+    shadowColor: '#314D95',
+    shadowOffset: {
+      width: 0,
+      height: 5,
+    },
+    shadowOpacity: 0.06,
+    shadowRadius: 9,
+    elevation: 2,
+  },
+
+  postsHeading: {
+    fontSize: 18,
+    lineHeight: 25,
+    fontWeight: '700',
+  },
+});

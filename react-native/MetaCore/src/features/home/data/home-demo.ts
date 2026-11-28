@@ -1,37 +1,5 @@
-
-export type EventKind = 'avance' | 'reunion' | 'tarea';
-
-export type HomeEvent = {
-  id: string;
-  title: string;
-  dateLabel: string;
-  projectName: string;
-  kind: EventKind;
-};
-
-export type PostCategory =
-  | 'videojuegos'
-  | 'bienestar'
-  | 'educacion';
-
-export type PostComment = {
-  id: string;
-  author: string;
-  text: string;
-};
-
-export type HomePost = {
-  id: string;
-  author: string;
-  authorInfo: string;
-  title: string;
-  description: string;
-  timeLabel: string;
-  category: PostCategory;
-  likes: number;
-  likedByMe: boolean;
-  comments: PostComment[];
-};
+import type { HomeEvent } from '../domain/entities/HomeEvent';
+import type { HomePost } from '../domain/entities/HomePost';
 
 export const demoEvents: HomeEvent[] = [
   {
@@ -71,7 +39,6 @@ export const demoEvents: HomeEvent[] = [
   },
 ];
 
-// Publicaciones de demostración sin dependencias de imágenes.
 export const demoPosts: HomePost[] = [
   {
     id: 'p1',
@@ -85,9 +52,21 @@ export const demoPosts: HomePost[] = [
     likes: 12,
     likedByMe: false,
     comments: [
-      { id: 'c11', author: 'María', text: '¡Qué buen avance!' },
-      { id: 'c12', author: 'Juan', text: 'La interfaz se ve muy bien.' },
-      { id: 'c13', author: 'Ana', text: 'Me gusta la propuesta.' },
+      {
+        id: 'c11',
+        author: 'María',
+        text: '¡Qué buen avance!',
+      },
+      {
+        id: 'c12',
+        author: 'Juan',
+        text: 'La interfaz se ve muy bien.',
+      },
+      {
+        id: 'c13',
+        author: 'Ana',
+        text: 'Me gusta la propuesta.',
+      },
     ],
   },
   {
@@ -102,10 +81,26 @@ export const demoPosts: HomePost[] = [
     likes: 21,
     likedByMe: false,
     comments: [
-      { id: 'c21', author: 'Sofía', text: 'Excelente iniciativa.' },
-      { id: 'c22', author: 'Alejandra', text: '¿Cómo podemos participar?' },
-      { id: 'c23', author: 'Luis', text: 'Muy necesaria para la comunidad.' },
-      { id: 'c24', author: 'Valentina', text: 'Cuenten conmigo.' },
+      {
+        id: 'c21',
+        author: 'Sofía',
+        text: 'Excelente iniciativa.',
+      },
+      {
+        id: 'c22',
+        author: 'Alejandra',
+        text: '¿Cómo podemos participar?',
+      },
+      {
+        id: 'c23',
+        author: 'Luis',
+        text: 'Muy necesaria para la comunidad.',
+      },
+      {
+        id: 'c24',
+        author: 'Valentina',
+        text: 'Cuenten conmigo.',
+      },
     ],
   },
   {
@@ -120,8 +115,16 @@ export const demoPosts: HomePost[] = [
     likes: 12,
     likedByMe: false,
     comments: [
-      { id: 'c31', author: 'Camilo', text: 'Quiero conocer los espacios.' },
-      { id: 'c32', author: 'Andrea', text: '¡Buen proyecto!' },
+      {
+        id: 'c31',
+        author: 'Camilo',
+        text: 'Quiero conocer los espacios.',
+      },
+      {
+        id: 'c32',
+        author: 'Andrea',
+        text: '¡Buen proyecto!',
+      },
     ],
   },
 ];

@@ -1,0 +1,10 @@
+export const TOKENS = {
+  AuthRepository: 'AuthRepository',
+  AvanceRepository: 'AvanceRepository',
+  ComentarioRepository: 'ComentarioRepository',
+  BoardRepository: 'BoardRepository',
+  ChatRepository: 'ChatRepository',
+  ProjectRepository: 'ProjectRepository',
+  UsuarioStatsRepository: 'UsuarioStatsRepository',
+  UsuarioStatsService: 'UsuarioStatsService',
+} as const;

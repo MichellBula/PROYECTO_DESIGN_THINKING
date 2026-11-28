@@ -1,0 +1,23 @@
+{
+  "text": "#F4F7FF",
+  "textSecondary": "#AFC2DE",
+  "background": "#101827",
+  "backgroundElement": "#172236",
+  "backgroundSelected": "#24385C",
+  "primary": "#76B1FF",
+  "primaryActive": "#A9CEFF",
+  "onPrimary": "#101827",
+  "brand": "#76B1FF",
+  "accent": "#00CDBF",
+  "card": "#172236",
+  "cardTint": "#1D2C43",
+  "headerBackground": "#101827",
+  "tabBackground": "#172236",
+  "inputBackground": "#203047",
+  "border": "#334764",
+  "icon": "#AFC2DE",
+  "badgeBackground": "#24385C",
+  "badgeText": "#A9CEFF",
+  "success": "#55D6A0",
+  "danger": "#FF7B85"
+}
