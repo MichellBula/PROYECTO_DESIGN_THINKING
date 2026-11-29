@@ -1,17 +1,17 @@
 ﻿import { AppScrollView } from '@/core/components/ui/app-scroll-view';
 import { ChatAvatar, ChatBackTitle, ChatButton, ChatPanel } from '@/features/collaboration/presentation/components/ChatUI';
 import { useCollaboration } from '@/features/collaboration/presentation/context/CollaborationContext';
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
+import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 export default function GroupEditorScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'CrearGrupo'>>();
@@ -19,13 +19,44 @@ export default function GroupEditorScreen() {
   const { projectId, roomId } = route.params;
   const theme = useTheme();
   const { isDark } = useThemeSettings();
-  const { projects, currentUser } = useDemoProjects();
-  const { rooms, membersFor, createGroup, updateGroup } = useCollaboration();
-  const project = projects.find(item => item.id === projectId);
+  const { idUsuario } = useAuth();
+  const currentUserId = idUsuario === null ? '' : String(idUsuario);
+  const {
+    rooms, projectFor, loadProject, membersFor,
+    canAccessProject, createGroup, updateGroup,
+  } = useCollaboration();
+  const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [reloadCount, setReloadCount] = useState(0);
+
+  // Refresca integrantes y permisos al entrar en el editor.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoadStatus('loading');
+    setLoadError('');
+
+    void loadProject(projectId)
+      .then(() => {
+        if (active) setLoadStatus('ready');
+      })
+      .catch(caught => {
+        if (!active) return;
+        setLoadError(caught instanceof Error
+          ? caught.message
+          : 'No se pudo consultar el proyecto.');
+        setLoadStatus('error');
+      });
+
+    return () => { active = false; };
+  }, [loadProject, projectId, reloadCount]));
+
+  const project = projectFor(projectId);
   const editRoom = roomId ? rooms.find(item => item.id === roomId && item.projectId === projectId && item.type === 'group') : null;
-  const isLeader = !!project && project.leaderId === currentUser.id;
-  const members = project ? membersFor(project.id) : [];
+  const isLeader = loadStatus === 'ready' && !!project &&
+    project.leaderId === currentUserId && canAccessProject(projectId);
+  const members = isLeader ? membersFor(projectId) : [];
   const candidates = members.filter(member => member.id !== project?.leaderId);
+  const leader = members.find(member => member.id === currentUserId);
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -37,6 +68,15 @@ export default function GroupEditorScreen() {
     setError('');
   }, [editRoom?.id, project?.leaderId]);
 
+  // Descarta selecciones de integrantes que ya no pertenecen al proyecto.
+  useEffect(() => {
+    if (loadStatus !== 'ready') return;
+    const available = new Set(project?.members.map(member => member.id) ?? []);
+    setSelected(current => current.filter(id =>
+      id !== project?.leaderId && available.has(id)
+    ));
+  }, [loadStatus, project?.members, project?.leaderId]);
+
   function toggleMember(id: string) {
     setError('');
     setSelected(current => current.includes(id)
@@ -45,7 +85,7 @@ export default function GroupEditorScreen() {
   }
 
   function saveGroup() {
-    if (!project) return;
+    if (!project || !isLeader || (roomId && !editRoom)) return;
     const result = editRoom
       ? updateGroup(editRoom.id, name, selected)
       : createGroup(project.id, name, selected);
@@ -56,15 +96,36 @@ export default function GroupEditorScreen() {
     navigation.replace('ChatRoom', { projectId, roomId: result.roomId });
   }
 
-  if (!isLeader || (roomId && !editRoom)) {
+  if (loadStatus !== 'ready' || !isLeader || (roomId && !editRoom)) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', gap: 20,
-        padding: 24, backgroundColor: theme.background }}>
-        <Text style={{ color: theme.text }}>
-          {isLeader ? 'El grupo solicitado no existe.' : 'Solo el líder del proyecto puede crear o editar grupos.'}
-        </Text>
-        <ChatButton label="Volver a chats" onPress={() => navigation.replace('ChatsProyecto', { projectId })} />
-      </View>
+      <LinearGradient colors={BackgroundGradients[isDark ? 'dark' : 'light']}
+        locations={[0, 0.24, 0.6, 1]} style={{ flex: 1 }}>
+        <View style={styles.stateContainer}>
+          <ChatBackTitle title={roomId ? 'Editar grupo' : 'Crear grupo'}
+            onBack={() => navigation.replace('ChatsProyecto', { projectId })} />
+
+          {loadStatus === 'loading' ? (
+            <View style={styles.stateRow}>
+              <ActivityIndicator color={theme.primary} />
+              <Text style={{ color: theme.textSecondary }}>Cargando integrantes...</Text>
+            </View>
+          ) : (
+            <>
+              <Text accessibilityRole="alert" style={{ color: theme.text }}>
+                {loadStatus === 'error'
+                  ? loadError
+                  : isLeader
+                    ? 'El grupo solicitado no existe.'
+                    : 'Solo el líder del proyecto puede crear o editar grupos.'}
+              </Text>
+              <ChatButton label="Reintentar"
+                onPress={() => setReloadCount(value => value + 1)} />
+              <ChatButton label="Volver a chats" secondary
+                onPress={() => navigation.replace('ChatsProyecto', { projectId })} />
+            </>
+          )}
+        </View>
+      </LinearGradient>
     );
   }
 
@@ -105,9 +166,11 @@ export default function GroupEditorScreen() {
               </Pressable>
             </View>
             <View style={styles.memberRow}>
-              <ChatAvatar name={currentUser.name} size={44} />
+              <ChatAvatar name={leader?.name ?? 'Líder del proyecto'} size={44} />
               <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ color: theme.text, fontWeight: '700' }}>{currentUser.name}</Text>
+                <Text style={{ color: theme.text, fontWeight: '700' }}>
+                  {leader?.name ?? 'Líder del proyecto'}
+                </Text>
                 <Text style={{ color: theme.textSecondary, fontSize: 12 }}>Líder · Obligatorio</Text>
               </View>
               <SymbolView name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
@@ -155,6 +218,9 @@ export default function GroupEditorScreen() {
 }
 
 const styles = StyleSheet.create({
+  stateContainer: { width: '100%', maxWidth: 640, alignSelf: 'center',
+    paddingHorizontal: 24, paddingTop: 18, gap: 18 },
+  stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   scroll: { alignItems: 'center', paddingBottom: 36 },
   content: { width: '100%', maxWidth: 640, paddingHorizontal: 24, paddingTop: 18, gap: 20 },
   label: { fontSize: 15, fontWeight: '700' },

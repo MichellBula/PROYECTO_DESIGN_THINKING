@@ -1,7 +1,9 @@
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
+import { RobleClient } from '@/core/roble/RobleClient';
+import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -19,8 +21,10 @@ import type { ChatRepository } from '../../domain/repositories/ChatRepository';
 
 import { validateGroupMembers } from '../../domain/services/ChatRules';
 
-import { initialMessages, initialRooms } from '../../data/demo-chats';
-import { getProjectMembers } from '../../data/demo-members';
+import {
+  ChatProjectRemoteDataSource,
+  type ChatProjectData,
+} from '../../data/datasources/ChatProjectRemoteDataSource';
 
 export type { ChatMessage } from '../../domain/entities/ChatMessage';
 export type { ChatRoom } from '../../domain/entities/ChatRoom';
@@ -36,6 +40,9 @@ type DeleteResult =
 type CollaborationValue = {
   rooms: ChatRoom[];
   messages: ChatMessage[];
+
+  projectFor: (projectId: string) => ChatProjectData | null;
+  loadProject: (projectId: string) => Promise<void>;
 
   membersFor: (projectId: string) => ProjectMember[];
 
@@ -76,6 +83,9 @@ type Props = PropsWithChildren<{
 const CollaborationContext =
   createContext<CollaborationValue | null>(null);
 
+const EMPTY_ROOMS: ChatRoom[] = [];
+const EMPTY_MESSAGES: ChatMessage[] = [];
+
 function newId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -85,109 +95,153 @@ export function CollaborationProvider({
   chatRepository,
   boardRepository,
 }: Props) {
-  const {
-    projects,
-    applications,
-    currentUser,
-  } = useDemoProjects();
+  const { idUsuario } = useAuth();
+  const currentUserId = idUsuario === null ? '' : String(idUsuario);
+
+  const projectDataSource = useMemo(
+    () => new ChatProjectRemoteDataSource(RobleClient.instance),
+    []
+  );
+
+  const [projects, setProjects] = useState<{
+    userId: string;
+    items: Record<string, ChatProjectData>;
+  }>({ userId: '', items: {} });
 
   const [rooms, setRooms] =
-    useState<ChatRoom[]>(initialRooms);
+    useState<ChatRoom[]>([]);
 
   const [messages, setMessages] =
-    useState<ChatMessage[]>(initialMessages);
+    useState<ChatMessage[]>([]);
 
   const roomsRef = useRef(rooms);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
+  const currentUserRef = useRef(currentUserId);
+  const writeQueue = useRef<Promise<void>>(Promise.resolve());
+  currentUserRef.current = currentUserId;
+
+  const chatsReady = !!currentUserId && loadedUserId === currentUserId;
+  const visibleMessages = chatsReady ? messages : EMPTY_MESSAGES;
+  const visibleRoomList = chatsReady ? rooms : EMPTY_ROOMS;
 
   function setRoomsSafe(next: ChatRoom[]) {
     roomsRef.current = next;
     setRooms(next);
   }
 
-  // ======================================================
-  // RECUPERAR CONVERSACIONES
-  // ======================================================
+  // Consultar los datos reales del proyecto antes de usar el chat.
+  const loadProject = useCallback(async (projectId: string) => {
+    if (!currentUserId) {
+      throw new Error('Debes iniciar sesión para acceder al chat.');
+    }
 
+    const project = await projectDataSource.getProject(projectId);
+    if (currentUserRef.current !== currentUserId) {
+      throw new Error('La sesión cambió. Vuelve a cargar el proyecto.');
+    }
+
+    setProjects(current => ({
+      userId: currentUserId,
+      items: {
+        ...(current.userId === currentUserId ? current.items : {}),
+        [projectId]: project,
+      },
+    }));
+  }, [projectDataSource, currentUserId]);
+
+  // Al cambiar de cuenta se descartan los proyectos en memoria.
   useEffect(() => {
-    let mounted = true;
+    setProjects({ userId: currentUserId, items: {} });
+  }, [currentUserId]);
+
+  // Recupera solo los chats de la cuenta activa.
+  useEffect(() => {
+    let active = true;
+    setLoadedUserId(null);
+    setRoomsSafe([]);
+    setMessages([]);
+
+    if (!currentUserId) {
+      return () => { active = false; };
+    }
 
     void (async () => {
       try {
-        const saved = await chatRepository.readChats();
+        let saved = await chatRepository.readChats(currentUserId);
 
-        if (saved && mounted) {
-          if (saved.rooms) {
-            setRoomsSafe(saved.rooms);
-          }
+        // Migra chats antiguos únicamente si este usuario era integrante.
+        if (!saved) {
+          const legacy = await chatRepository.readChats();
+          const oldRooms = legacy?.rooms?.filter(room =>
+            room.members.includes(currentUserId)
+          ) ?? [];
 
-          if (saved.messages) {
-            setMessages(saved.messages);
+          if (oldRooms.length) {
+            const ids = new Set(oldRooms.map(room => room.id));
+            const oldMessages = legacy?.messages?.filter(message =>
+              ids.has(message.roomId)
+            ) ?? [];
+            saved = { rooms: oldRooms, messages: oldMessages };
+            await chatRepository.writeChats(
+              { rooms: oldRooms, messages: oldMessages },
+              currentUserId
+            );
           }
         }
+
+        if (!active || currentUserRef.current !== currentUserId) return;
+        setRoomsSafe(saved?.rooms ?? []);
+        setMessages(saved?.messages ?? []);
+        setLoadedUserId(currentUserId);
       } catch (error) {
-        console.warn(
-          'No se pudieron recuperar los chats:',
-          error
-        );
-      } finally {
-        if (mounted) setLoaded(true);
+        if (active) console.warn('No se pudieron recuperar los chats:', error);
       }
     })();
 
-    return () => {
-      mounted = false;
-    };
-  }, [chatRepository]);
+    return () => { active = false; };
+  }, [chatRepository, currentUserId]);
 
-  // ======================================================
-  // GUARDAR CONVERSACIONES
-  // ======================================================
-
+  // Serializa las escrituras para evitar que una versión antigua sobrescriba otra.
   useEffect(() => {
-    if (!loaded) return;
+    if (!chatsReady) return;
 
-    void chatRepository
-      .writeChats({ rooms, messages })
-      .catch(error =>
-        console.warn(
-          'No se pudieron guardar los chats:',
-          error
-        )
-      );
-  }, [rooms, messages, loaded, chatRepository]);
+    const snapshot = { rooms, messages };
+    writeQueue.current = writeQueue.current
+      .catch(() => undefined)
+      .then(() => chatRepository.writeChats(snapshot, currentUserId));
+
+    void writeQueue.current.catch(error =>
+      console.warn('No se pudieron guardar los chats:', error)
+    );
+  }, [rooms, messages, chatsReady, currentUserId, chatRepository]);
 
   // ======================================================
   // INTEGRANTES Y PERMISOS
   // ======================================================
 
+  function projectFor(projectId: string): ChatProjectData | null {
+    return projects.userId === currentUserId
+      ? projects.items[projectId] ?? null
+      : null;
+  }
+
   function membersFor(projectId: string): ProjectMember[] {
-    const project = projects.find(
-      item => item.id === projectId
-    );
-
-    if (!project) return [];
-
-    return getProjectMembers(
-      project,
-      applications,
-      currentUser
-    );
+    return projectFor(projectId)?.members ?? [];
   }
 
   function canAccessProject(projectId: string): boolean {
-    return membersFor(projectId).some(
-      member => member.id === currentUser.id
+    return !!currentUserId && membersFor(projectId).some(
+      member => member.id === currentUserId
     );
   }
 
   function visibleRooms(projectId: string): ChatRoom[] {
-    if (!canAccessProject(projectId)) return [];
+    if (!chatsReady || !canAccessProject(projectId)) return [];
 
-    return rooms.filter(
+    return visibleRoomList.filter(
       room =>
         room.projectId === projectId &&
-        room.members.includes(currentUser.id)
+        room.members.includes(currentUserId)
     );
   }
 
@@ -199,9 +253,13 @@ export function CollaborationProvider({
     projectId: string,
     memberId: string
   ): Result {
+    if (!chatsReady) {
+      return { ok: false, message: 'Espera a que carguen tus conversaciones.' };
+    }
+
     const members = membersFor(projectId);
 
-    if (!members.some(m => m.id === currentUser.id)) {
+    if (!members.some(m => m.id === currentUserId)) {
       return {
         ok: false,
         message: 'No perteneces a este proyecto.',
@@ -209,7 +267,7 @@ export function CollaborationProvider({
     }
 
     if (
-      memberId === currentUser.id ||
+      memberId === currentUserId ||
       !members.some(m => m.id === memberId)
     ) {
       return {
@@ -224,7 +282,7 @@ export function CollaborationProvider({
         room.type === 'private' &&
         room.members.length === 2 &&
         room.members.includes(memberId) &&
-        room.members.includes(currentUser.id)
+        room.members.includes(currentUserId)
     );
 
     if (existing) {
@@ -243,8 +301,8 @@ export function CollaborationProvider({
       projectId,
       type: 'private',
       name: person.name,
-      members: [currentUser.id, memberId],
-      createdBy: currentUser.id,
+      members: [currentUserId, memberId],
+      createdBy: currentUserId,
       createdAt: new Date().toISOString(),
     };
 
@@ -268,9 +326,11 @@ export function CollaborationProvider({
     | { ok: true; members: string[] }
     | { ok: false; message: string } {
 
-    const project = projects.find(
-      item => item.id === projectId
-    );
+    if (!chatsReady) {
+      return { ok: false, message: 'Espera a que carguen tus conversaciones.' };
+    }
+
+    const project = projectFor(projectId);
 
     if (!project) {
       return {
@@ -279,7 +339,7 @@ export function CollaborationProvider({
       };
     }
 
-    if (project.leaderId !== currentUser.id) {
+    if (project.leaderId !== currentUserId) {
       return {
         ok: false,
         message:
@@ -335,7 +395,7 @@ export function CollaborationProvider({
       type: 'group',
       name: name.trim(),
       members: validated.members,
-      createdBy: currentUser.id,
+      createdBy: currentUserId,
       createdAt: new Date().toISOString(),
     };
 
@@ -398,18 +458,20 @@ export function CollaborationProvider({
   // ======================================================
 
   function deleteGroup(roomId: string): DeleteResult {
+    if (!chatsReady) {
+      return { ok: false, message: 'Espera a que carguen tus conversaciones.' };
+    }
+
     const room = roomsRef.current.find(
       item => item.id === roomId
     );
 
-    const project = projects.find(
-      item => item.id === room?.projectId
-    );
+    const project = room ? projectFor(room.projectId) : null;
 
     if (
       !room ||
       room.type !== 'group' ||
-      project?.leaderId !== currentUser.id
+      project?.leaderId !== currentUserId
     ) {
       return {
         ok: false,
@@ -449,13 +511,17 @@ export function CollaborationProvider({
     roomId: string,
     text: string
   ): DeleteResult {
+    if (!chatsReady) {
+      return { ok: false, message: 'Espera a que carguen tus conversaciones.' };
+    }
+
     const room = roomsRef.current.find(
       item => item.id === roomId
     );
 
     if (
       !room ||
-      !room.members.includes(currentUser.id) ||
+      !room.members.includes(currentUserId) ||
       !canAccessProject(room.projectId)
     ) {
       return {
@@ -479,7 +545,7 @@ export function CollaborationProvider({
       {
         id: newId('message'),
         roomId,
-        senderId: currentUser.id,
+        senderId: currentUserId,
         text: content,
         sentAt: new Date().toISOString(),
       },
@@ -494,8 +560,10 @@ export function CollaborationProvider({
 
   const value = useMemo<CollaborationValue>(
     () => ({
-      rooms,
-      messages,
+      rooms: visibleRoomList,
+      messages: visibleMessages,
+      projectFor,
+      loadProject,
       membersFor,
       canAccessProject,
       visibleRooms,
@@ -506,18 +574,19 @@ export function CollaborationProvider({
       sendMessage,
     }),
     [
-      rooms,
-      messages,
+      visibleRoomList,
+      visibleMessages,
+      chatsReady,
       projects,
-      applications,
-      currentUser,
+      currentUserId,
+      loadProject,
       boardRepository,
     ]
   );
 
   return (
     <CollaborationContext.Provider value={value}>
-      {loaded ? children : null}
+      {children}
     </CollaborationContext.Provider>
   );
 }
