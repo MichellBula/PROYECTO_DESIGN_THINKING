@@ -1,10 +1,11 @@
 import {
-    useCallback,
-    useState,
+  useCallback,
+  useRef,
+  useState,
 } from 'react';
 
 import {
-    useFocusEffect,
+  useFocusEffect,
 } from '@react-navigation/native';
 
 import { useDI } from '@/core/di/DIProvider';
@@ -14,7 +15,8 @@ import { TOKENS } from '@/core/di/tokens';
 import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 
 import type {
-    ListadoSolicitudes,
+  DecisionSolicitud,
+  ListadoSolicitudes,
 } from '../../domain/entities/Solicitud';
 
 type TabSolicitudes =
@@ -53,13 +55,22 @@ export function useSolicitudesViewModel() {
   const [error, setError] =
     useState('');
 
-  // Permite volver a consultar los datos manualmente.
+  const [errorRespuesta, setErrorRespuesta] =
+    useState('');
+
+  const [mensaje, setMensaje] =
+    useState('');
+
+  const [procesandoId, setProcesandoId] =
+    useState<string | null>(null);
+
+  const respuestaEnCurso = useRef(false);
 
   const [version, setVersion] =
     useState(0);
 
   // ======================================================
-  // CONSULTAR SOLICITUDES REALES
+  // CONSULTAR SOLICITUDES
   // ======================================================
 
   useFocusEffect(
@@ -141,9 +152,78 @@ export function useSolicitudesViewModel() {
 
   function refrescar(): void {
 
-    if (cargando) return;
+    if (cargando || respuestaEnCurso.current) {
+      return;
+    }
+
+    setMensaje('');
+    setErrorRespuesta('');
 
     setVersion(actual => actual + 1);
+  }
+
+  // ======================================================
+  // RESPONDER SOLICITUD
+  // ======================================================
+
+  async function responderSolicitud(
+    robleId: string,
+    decision: DecisionSolicitud
+  ): Promise<void> {
+
+    if (
+      cargando ||
+      respuestaEnCurso.current ||
+      idUsuario === null ||
+      !estaAutenticado
+    ) {
+      return;
+    }
+
+    respuestaEnCurso.current = true;
+
+    setErrorRespuesta('');
+    setMensaje('');
+    setProcesandoId(robleId);
+
+    try {
+
+      await repository.responderSolicitud(
+        robleId,
+        idUsuario,
+        decision
+      );
+
+      setMensaje(
+        decision === 'aceptado'
+          ? 'Solicitud aceptada correctamente.'
+          : 'Solicitud rechazada correctamente.'
+      );
+
+      // Volver a consultar los datos de Roble.
+
+      setVersion(actual => actual + 1);
+
+    } catch (error) {
+
+      console.error(
+        'Error respondiendo solicitud:',
+        error
+      );
+
+      setErrorRespuesta(
+        error instanceof Error
+          ? error.message
+          : 'No fue posible responder la solicitud.'
+      );
+
+    } finally {
+
+      respuestaEnCurso.current = false;
+
+      setProcesandoId(null);
+
+    }
   }
 
   // ======================================================
@@ -160,6 +240,7 @@ export function useSolicitudesViewModel() {
   // ======================================================
 
   return {
+
     tab,
     setTab,
 
@@ -177,6 +258,12 @@ export function useSolicitudesViewModel() {
     cargando,
     error,
 
+    errorRespuesta,
+    mensaje,
+    procesandoId,
+
     refrescar,
+    responderSolicitud,
+
   };
 }

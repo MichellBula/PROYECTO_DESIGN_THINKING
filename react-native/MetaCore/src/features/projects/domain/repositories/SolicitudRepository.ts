@@ -1,6 +1,7 @@
 import type {
-    ListadoSolicitudes,
-    Solicitud,
+  DecisionSolicitud,
+  ListadoSolicitudes,
+  Solicitud,
 } from '../entities/Solicitud';
 
 export interface SolicitudRepository {
@@ -16,4 +17,10 @@ export interface SolicitudRepository {
   obtenerSolicitudes(
     idUsuario: number
   ): Promise<ListadoSolicitudes>;
+
+  responderSolicitud(
+    robleId: string,
+    idUsuario: number,
+    decision: DecisionSolicitud
+  ): Promise<void>;
 }

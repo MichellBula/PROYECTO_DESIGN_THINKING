@@ -1,5 +1,6 @@
 import type {
   CrearSolicitudInput,
+  DecisionSolicitud,
   ListadoSolicitudes,
   Solicitud,
 } from '../../domain/entities/Solicitud';
@@ -80,5 +81,18 @@ export class SolicitudRepositoryImpl
 
     return this.createDataSource
       .crearSolicitud(idUsuario, datos);
+  }
+
+  // Aceptar o rechazar una solicitud recibida.
+  responderSolicitud(
+    robleId: string,
+    idUsuario: number,
+    decision: DecisionSolicitud
+  ): Promise<void> {
+    return this.dataSource.responderSolicitud(
+      robleId,
+      idUsuario,
+      decision
+    );
   }
 }
