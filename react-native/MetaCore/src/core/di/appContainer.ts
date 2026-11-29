@@ -34,6 +34,10 @@ import { ProjectRepositoryImpl } from '@/features/projects/data/repositories/Pro
 import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
 import { SolicitudRepositoryImpl } from '@/features/projects/data/repositories/SolicitudRepositoryImpl';
 
+// Crear proyecto
+import { CreateProjectRemoteDataSource } from '@/features/create-project/data/datasources/CreateProjectRemoteDataSource';
+import { CreateProjectRepositoryImpl } from '@/features/create-project/data/repositories/CreateProjectRepositoryImpl';
+
 // Profile
 import { PerfilRemoteDataSource } from '@/features/profile/data/datasources/PerfilRemoteDataSource';
 import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
@@ -132,6 +136,16 @@ appContainer.register(
   new ProjectRepositoryImpl(projectDataSource)
 );
 
+// CREAR PROYECTO
+
+const createProjectDataSource =
+  new CreateProjectRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.CreateProjectRepository,
+  new CreateProjectRepositoryImpl(createProjectDataSource)
+);
+
 // SOLICITUDES
 
 const solicitudDataSource =
@@ -194,6 +208,9 @@ export const chatRepository =
 
 export const projectRepository =
   appContainer.resolve(TOKENS.ProjectRepository);
+
+export const createProjectRepository =
+  appContainer.resolve(TOKENS.CreateProjectRepository);
 
 export const solicitudRepository =
   appContainer.resolve(TOKENS.SolicitudRepository);
