@@ -1,4 +1,5 @@
-import type { AuthUser } from "../entities/AuthUser";
+import type { AuthUser } from '../entities/AuthUser';
+import type { DatosRegistro } from '../entities/DatosRegistro';
 
 export interface AuthRepository {
   login(params: {
@@ -11,6 +12,10 @@ export interface AuthRepository {
     password: string;
     name: string;
   }): Promise<void>;
+
+  registrarConPerfil(datos: DatosRegistro): Promise<void>;
+
+  completarRegistro(datos: DatosRegistro): Promise<void>;
 
   obtenerUsuarioActual(): Promise<AuthUser | null>;
 

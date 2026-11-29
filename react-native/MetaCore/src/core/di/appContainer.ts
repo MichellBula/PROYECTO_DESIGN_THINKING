@@ -31,6 +31,8 @@ import { ChatRepositoryImpl } from '@/features/collaboration/data/repositories/C
 // Projects
 import { ProjectLocalDataSource } from '@/features/projects/data/datasources/ProjectLocalDataSource';
 import { ProjectRepositoryImpl } from '@/features/projects/data/repositories/ProjectRepositoryImpl';
+
+// Solicitudes
 import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
 import { SolicitudRepositoryImpl } from '@/features/projects/data/repositories/SolicitudRepositoryImpl';
 
@@ -44,6 +46,10 @@ import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/Perfi
 import { UsuarioStatsRemoteDataSource } from '@/features/profile/data/datasources/UsuarioStatsRemoteDataSource';
 import { UsuarioStatsRepositoryImpl } from '@/features/profile/data/repositories/UsuarioStatsRepositoryImpl';
 import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
+
+// Eventos
+import { EventoRemoteDataSource } from '@/features/evento/data/datasources/EventoRemoteDataSource';
+import { EventoRepositoryImpl } from '@/features/evento/data/repositories/EventoRepositoryImpl';
 
 import { Container } from './container';
 import { TOKENS } from './tokens';
@@ -183,6 +189,16 @@ appContainer.register(
   )
 );
 
+// EVENTOS
+
+const eventoDataSource =
+  new EventoRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.EventoRepository,
+  new EventoRepositoryImpl(eventoDataSource)
+);
+
 // REPOSITORIOS DISPONIBLES
 
 export const authRepository =
@@ -220,6 +236,9 @@ export const perfilRepository =
 
 export const usuarioStatsRepository =
   appContainer.resolve(TOKENS.UsuarioStatsRepository);
+
+export const eventoRepository =
+  appContainer.resolve(TOKENS.EventoRepository);
 
 // SERVICIOS
 

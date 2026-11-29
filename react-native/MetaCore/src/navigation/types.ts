@@ -1,5 +1,5 @@
 import type {
-    NavigatorScreenParams,
+  NavigatorScreenParams,
 } from '@react-navigation/native';
 
 export type MainTabParamList = {
@@ -48,5 +48,10 @@ export type RootStackParamList = {
   Tablero: {
     projectId: string;
     roomId: string;
+  };
+
+  EventosProyecto: {
+    idProyecto: number;
+    nombreProyecto: string;
   };
 };

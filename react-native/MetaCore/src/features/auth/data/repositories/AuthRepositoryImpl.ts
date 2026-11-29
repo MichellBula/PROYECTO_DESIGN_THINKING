@@ -1,13 +1,14 @@
-import type { AuthUser } from "../../domain/entities/AuthUser";
-import type { AuthRepository } from "../../domain/repositories/AuthRepository";
-import type { AuthRemoteDataSource } from "../datasources/AuthRemoteDataSource";
+import type { AuthUser } from '../../domain/entities/AuthUser';
+import type { DatosRegistro } from '../../domain/entities/DatosRegistro';
+import type { AuthRepository } from '../../domain/repositories/AuthRepository';
+import type { AuthRemoteDataSource } from '../datasources/AuthRemoteDataSource';
 
 export class AuthRepositoryImpl implements AuthRepository {
+
   constructor(
     private readonly remoteDataSource: AuthRemoteDataSource
   ) {}
 
-  // Iniciar sesión
   login(params: {
     email: string;
     password: string;
@@ -15,7 +16,6 @@ export class AuthRepositoryImpl implements AuthRepository {
     return this.remoteDataSource.login(params);
   }
 
-  // Registrar usuario
   registrar(params: {
     email: string;
     password: string;
@@ -24,22 +24,30 @@ export class AuthRepositoryImpl implements AuthRepository {
     return this.remoteDataSource.registrar(params);
   }
 
-  // Obtener usuario autenticado
+  registrarConPerfil(
+    datos: DatosRegistro
+  ): Promise<void> {
+    return this.remoteDataSource.registrarConPerfil(datos);
+  }
+
+  completarRegistro(
+    datos: DatosRegistro
+  ): Promise<void> {
+    return this.remoteDataSource.completarRegistro(datos);
+  }
+
   obtenerUsuarioActual(): Promise<AuthUser | null> {
     return this.remoteDataSource.obtenerUsuarioActual();
   }
 
-  // Restaurar sesión
   restaurarSesion(): Promise<void> {
     return this.remoteDataSource.restaurarSesion();
   }
 
-  // Cerrar sesión
   logout(): Promise<void> {
     return this.remoteDataSource.logout();
   }
 
-  // Consultar estado de autenticación
   get estaAutenticado(): boolean {
     return this.remoteDataSource.estaAutenticado;
   }

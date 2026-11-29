@@ -15,7 +15,10 @@ import CrearGrupoScreen from '@/features/collaboration/presentation/screens/Crea
 
 import TableroScreen from '@/features/board/presentation/screens/TableroScreen';
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+import EventosScreen from '@/features/evento/presentation/screens/EventosScreen';
+
+const Stack =
+  createNativeStackNavigator<RootStackParamList>();
 
 export default function RootNavigator() {
   return (
@@ -73,6 +76,11 @@ export default function RootNavigator() {
       <Stack.Screen
         name="Tablero"
         component={TableroScreen}
+      />
+
+      <Stack.Screen
+        name="EventosProyecto"
+        component={EventosScreen}
       />
     </Stack.Navigator>
   );

@@ -42,4 +42,7 @@ export const TOKENS = {
 
   UsuarioStatsService: 'UsuarioStatsService',
 
+  // Eventos
+  EventoRepository: 'EventoRepository',
+
 } as const;
