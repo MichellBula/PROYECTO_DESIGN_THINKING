@@ -3,11 +3,13 @@ import type { AvanceRepository } from '@/features/avance/domain/repositories/Ava
 import type { BoardRepository } from '@/features/board/domain/repositories/BoardRepository';
 import type { ChatRepository } from '@/features/collaboration/domain/repositories/ChatRepository';
 import type { ComentarioRepository } from '@/features/comentario/domain/repositories/ComentarioRepository';
+import type { EventoRepository } from '@/features/evento/domain/repositories/EventoRepository';
 import type { PerfilRepository } from '@/features/profile/domain/repositories/PerfilRepository';
 import type { UsuarioStatsRepository } from '@/features/profile/domain/repositories/UsuarioStatsRepository';
 import type { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
 import type { ProjectRepository } from '@/features/projects/domain/repositories/ProjectRepository';
 import type { SolicitudRepository } from '@/features/projects/domain/repositories/SolicitudRepository';
+
 import { TOKENS } from './tokens';
 
 type Dependencies = {
@@ -21,6 +23,7 @@ type Dependencies = {
   [TOKENS.UsuarioStatsService]: UsuarioStatsService;
   [TOKENS.PerfilRepository]: PerfilRepository;
   [TOKENS.SolicitudRepository]: SolicitudRepository;
+  [TOKENS.EventoRepository]: EventoRepository;
 };
 
 export class Container {
