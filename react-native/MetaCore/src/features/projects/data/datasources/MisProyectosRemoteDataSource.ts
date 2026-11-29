@@ -171,8 +171,11 @@ export class MisProyectosRemoteDataSource {
         nombre: nombre || 'Usuario',
 
         rol:
-          (idRol !== null ? nombresRoles.get(idRol)?.trim() : null) ||
-          (idIntegrante === idCreador ? 'Líder' : 'Integrante'),
+          idIntegrante === idCreador
+            ? 'Líder'
+            : idRol !== null
+              ? nombresRoles.get(idRol) ?? 'Integrante'
+              : 'Integrante',
       });
     }
 
@@ -182,12 +185,10 @@ export class MisProyectosRemoteDataSource {
       this.texto(creadores[0]?.['nombre_usuario']) ||
       'Usuario';
 
-    const creadorRegistrado = integrantesPorId.get(idCreador);
-
     integrantesPorId.set(idCreador, {
       idUsuario: idCreador,
       nombre: lider,
-      rol: creadorRegistrado?.rol ?? 'Líder',
+      rol: 'Líder',
     });
 
     const integrantes = [

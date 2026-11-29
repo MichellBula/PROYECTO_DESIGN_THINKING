@@ -1,14 +1,13 @@
 ﻿
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import {
-    ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -22,7 +21,7 @@ import {
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 
-import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
+import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
 
 import {
     ChatAvatar,
@@ -40,14 +39,11 @@ export default function ConversationScreen() {
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
-  const { idUsuario } = useAuth();
-  const currentUserId = idUsuario === null ? '' : String(idUsuario);
+  const { projects, currentUser } = useDemoProjects();
 
   const {
     rooms,
     messages,
-    projectFor,
-    loadProject,
     membersFor,
     sendMessage,
     canAccessProject,
@@ -55,47 +51,13 @@ export default function ConversationScreen() {
 
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
-  const [loadError, setLoadError] = useState('');
-  const [loadStatus, setLoadStatus] =
-    useState<'loading' | 'ready' | 'error'>('loading');
-  const [reloadCount, setReloadCount] = useState(0);
 
   const listRef = useRef<ScrollView>(null);
 
-  // Conserva la lista anterior cuando volvemos desde ella.
-  function backToChats() {
-    const state = navigation.getState();
-    const previous = state.routes[state.index - 1];
-
-    if (previous?.name === 'ChatsProyecto') {
-      navigation.goBack();
-    } else {
-      navigation.replace('ChatsProyecto', { projectId });
-    }
-  }
-
-  // Actualiza los integrantes cuando se abre la conversación.
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setLoadStatus('loading');
-    setLoadError('');
-
-    void loadProject(projectId)
-      .then(() => {
-        if (active) setLoadStatus('ready');
-      })
-      .catch(caught => {
-        if (!active) return;
-        setLoadError(caught instanceof Error
-          ? caught.message
-          : 'No se pudo consultar el proyecto.');
-        setLoadStatus('error');
-      });
-
-    return () => { active = false; };
-  }, [loadProject, projectId, reloadCount]));
-
-  const project = projectFor(projectId);
+  // Recuperamos el proyecto y la conversación.
+  const project = projects.find(
+    (item) => item.id === projectId,
+  );
 
   const room = rooms.find(
     (item) =>
@@ -103,31 +65,15 @@ export default function ConversationScreen() {
       item.projectId === projectId,
   );
 
-  // Diagnóstico temporal: identifica exactamente qué condición impide entrar.
-  const roomMembership = room?.members.includes(currentUserId) ?? false;
-  const projectPermission = canAccessProject(projectId);
-  const projectRoomsCount = rooms.filter(item => item.projectId === projectId).length;
-
-  const accessReason = !project
-    ? 'No se encontró el proyecto en el contexto de chats.'
-    : !room
-      ? 'La conversación no está disponible entre los chats locales.'
-      : !roomMembership
-        ? 'Tu usuario no figura como participante de esta conversación.'
-        : !projectPermission
-          ? 'Tu usuario no tiene acceso al proyecto en el contexto.'
-          : 'No fue posible abrir esta conversación.';
-
   // Verificamos que el usuario pertenezca al chat.
   const allowed =
-    loadStatus === 'ready' &&
     !!project &&
     !!room &&
-    roomMembership &&
-    projectPermission;
+    room.members.includes(currentUser.id) &&
+    canAccessProject(projectId);
 
   const members = project
-    ? membersFor(projectId)
+    ? membersFor(project.id)
     : [];
 
   // Ordenamos los mensajes de la conversación.
@@ -141,7 +87,7 @@ export default function ConversationScreen() {
     [messages, roomId],
   );
 
-  const isLeader = project?.leaderId === currentUserId;
+  const isLeader = project?.leaderId === currentUser.id;
 
   // Obtenemos el nombre del destinatario en chats privados.
   const peer =
@@ -150,7 +96,7 @@ export default function ConversationScreen() {
           (member) =>
             member.id ===
             room.members.find(
-              (id) => id !== currentUserId,
+              (id) => id !== currentUser.id,
             ),
         )
       : null;
@@ -160,9 +106,9 @@ export default function ConversationScreen() {
       ? peer?.name ?? room?.name
       : room?.name;
 
-  // Envía un mensaje al almacenamiento actual del contexto.
+  // Envía un mensaje mediante el contexto local.
   function submit() {
-    if (!room || !allowed) return;
+    if (!room) return;
 
     const result = sendMessage(room.id, draft);
 
@@ -175,71 +121,27 @@ export default function ConversationScreen() {
   }
 
   // Impedimos acceder a conversaciones no autorizadas.
-  if (loadStatus !== 'ready' || !allowed || !room) {
+  if (!allowed || !room) {
     return (
-      <LinearGradient
-        colors={BackgroundGradients[isDark ? 'dark' : 'light']}
-        locations={[0, 0.24, 0.6, 1]}
-        style={{ flex: 1 }}
+      <View
+        style={{
+          flex: 1,
+          padding: 24,
+          backgroundColor: theme.background,
+          gap: 20,
+        }}
       >
-        <View style={styles.stateContainer}>
-          <ChatBackTitle
-            title="CHAT PRUEBA"
-            onBack={backToChats}
-          />
+        <Text style={{ color: theme.text }}>
+          No tienes acceso a esta conversación o ya fue eliminada.
+        </Text>
 
-          {loadStatus === 'loading' ? (
-            <View style={styles.stateRow}>
-              <ActivityIndicator color={theme.primary} />
-              <Text style={{ color: theme.textSecondary }}>
-                Cargando conversación...
-              </Text>
-            </View>
-          ) : (
-            <>
-              <Text accessibilityRole="alert" style={{ color: theme.text }}>
-                {loadStatus === 'error'
-                  ? loadError
-                  : accessReason}
-              </Text>
-              <View style={[
-                styles.debugPanel,
-                {
-                  backgroundColor: theme.card,
-                  borderColor: theme.border,
-                },
-              ]}>
-                <Text style={{ color: theme.text, fontWeight: '700' }}>
-                  Diagnóstico temporal del chat
-                </Text>
-                <Text style={{ color: theme.textSecondary, lineHeight: 22 }}>
-                  {`Carga: ${loadStatus}\n`}
-                  {`Usuario identificado: ${currentUserId ? 'Sí' : 'No'}\n`}
-                  {`Proyecto encontrado: ${project ? 'Sí' : 'No'}\n`}
-                  {`Conversación encontrada: ${room ? 'Sí' : 'No'}\n`}
-                  {`Usuario en conversación: ${roomMembership ? 'Sí' : 'No'}\n`}
-                  {`Acceso al proyecto: ${projectPermission ? 'Sí' : 'No'}\n`}
-                  {`Chats locales: ${rooms.length}\n`}
-                  {`Chats de este proyecto: ${projectRoomsCount}`}
-                  {loadError ? `\nError de carga: ${loadError}` : ''}
-                </Text>
-              </View>
-              <ChatButton
-                label="Reintentar"
-                onPress={() => {
-                  setError('');
-                  setReloadCount(value => value + 1);
-                }}
-              />
-              <ChatButton
-                label="Volver a chats"
-                secondary
-                onPress={backToChats}
-              />
-            </>
-          )}
-        </View>
-      </LinearGradient>
+        <ChatButton
+          label="Volver a chats"
+          onPress={() =>
+            navigation.replace('ChatsProyecto', { projectId })
+          }
+        />
+      </View>
     );
   }
 
@@ -267,7 +169,9 @@ export default function ConversationScreen() {
             <View style={{ flex: 1 }}>
               <ChatBackTitle
                 title={title ?? 'Chat'}
-                onBack={backToChats}
+                onBack={() =>
+                  navigation.replace('ChatsProyecto', { projectId })
+                }
               />
             </View>
 
@@ -378,7 +282,7 @@ export default function ConversationScreen() {
 
           {roomMessages.map((message) => {
             const mine =
-              message.senderId === currentUserId;
+              message.senderId === currentUser.id;
 
             const sender =
               members.find(
@@ -538,28 +442,6 @@ export default function ConversationScreen() {
 }
 
 const styles = StyleSheet.create({
-  stateContainer: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 18,
-    gap: 18,
-  },
-
-  stateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-
-  debugPanel: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 8,
-  },
-
   titleWithBoard: {
     flexDirection: 'row',
     alignItems: 'center',

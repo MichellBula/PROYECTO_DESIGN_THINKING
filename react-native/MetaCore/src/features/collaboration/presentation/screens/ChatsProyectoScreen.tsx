@@ -12,7 +12,7 @@ import {
   type ChatRoom,
 } from '@/features/collaboration/presentation/context/CollaborationContext';
 
-import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
+import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
 
 import type { RootStackParamList } from '@/navigation/types';
 
@@ -20,7 +20,6 @@ import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 
 import {
-  useFocusEffect,
   useNavigation,
   useRoute,
   type RouteProp,
@@ -32,10 +31,9 @@ import type {
 
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   StyleSheet,
@@ -62,12 +60,9 @@ export default function ProjectChatsScreen() {
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
-  const { idUsuario } = useAuth();
-  const currentUserId = idUsuario === null ? '' : String(idUsuario);
+  const { projects, currentUser } = useDemoProjects();
 
   const {
-    projectFor,
-    loadProject,
     visibleRooms,
     membersFor,
     messages,
@@ -77,10 +72,6 @@ export default function ProjectChatsScreen() {
   } = useCollaboration();
 
   const [error, setError] = useState('');
-  const [loadError, setLoadError] = useState('');
-  const [loadStatus, setLoadStatus] =
-    useState<'loading' | 'ready' | 'error'>('loading');
-  const [reloadCount, setReloadCount] = useState(0);
 
   const [deleteTarget, setDeleteTarget] =
     useState<ChatRoom | null>(null);
@@ -89,36 +80,20 @@ export default function ProjectChatsScreen() {
   const [openMenuId, setOpenMenuId] =
     useState<string | null>(null);
 
-  // Al volver a esta pantalla se actualizan los integrantes desde Roble.
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setLoadStatus('loading');
-    setLoadError('');
+  const project = projects.find(
+    item => item.id === projectId
+  );
 
-    void loadProject(projectId)
-      .then(() => {
-        if (active) setLoadStatus('ready');
-      })
-      .catch(caught => {
-        if (!active) return;
-        setLoadError(caught instanceof Error
-          ? caught.message
-          : 'No se pudo consultar el proyecto.');
-        setLoadStatus('error');
-      });
+  const accessible = project
+    ? canAccessProject(project.id)
+    : false;
 
-    return () => { active = false; };
-  }, [loadProject, projectId, reloadCount]));
-
-  const project = projectFor(projectId);
-
-  const accessible = loadStatus === 'ready' &&
-    canAccessProject(projectId);
-
-  const members = accessible ? membersFor(projectId) : [];
+  const members = project
+    ? membersFor(project.id)
+    : [];
 
   const isLeader =
-    accessible && project?.leaderId === currentUserId;
+    project?.leaderId === currentUser.id;
 
   const rooms = accessible
     ? visibleRooms(projectId)
@@ -174,50 +149,29 @@ export default function ProjectChatsScreen() {
     return match?.text ?? 'Comienza la conversación';
   }
 
-  if (loadStatus !== 'ready' || !project || !accessible) {
+  if (!project || !accessible) {
     return (
-      <LinearGradient
-        colors={BackgroundGradients[isDark ? 'dark' : 'light']}
-        locations={[0, 0.24, 0.6, 1]}
-        style={{ flex: 1 }}
+      <View
+        style={{
+          flex: 1,
+          padding: 24,
+          backgroundColor: theme.background,
+          gap: 20,
+        }}
       >
-        <View style={styles.stateContainer}>
-          <ChatBackTitle
-            title="Chats del proyecto"
-            onBack={() => navigation.replace('MiProyectoDetalle', {
-              id: projectId,
-            })}
-          />
+        <Text style={{ color: theme.text }}>
+          No tienes acceso a los chats de este proyecto.
+        </Text>
 
-          {loadStatus === 'loading' ? (
-            <View style={styles.stateContent}>
-              <ActivityIndicator color={theme.primary} />
-              <Text style={{ color: theme.textSecondary }}>
-                Cargando chats e integrantes...
-              </Text>
-            </View>
-          ) : (
-            <>
-              <Text accessibilityRole="alert" style={{ color: theme.text }}>
-                {loadStatus === 'error'
-                  ? loadError
-                  : 'No tienes acceso a los chats de este proyecto.'}
-              </Text>
-              <ChatButton
-                label="Reintentar"
-                onPress={() => setReloadCount(value => value + 1)}
-              />
-              <ChatButton
-                label="Volver a Mis proyectos"
-                secondary
-                onPress={() => navigation.replace('MainTabs', {
-                  screen: 'MisProyectos',
-                })}
-              />
-            </>
-          )}
-        </View>
-      </LinearGradient>
+        <ChatButton
+          label="Volver a Mis proyectos"
+          onPress={() =>
+            navigation.replace('MainTabs', {
+              screen: 'MisProyectos',
+            })
+          }
+        />
+      </View>
     );
   }
 
@@ -503,7 +457,7 @@ export default function ProjectChatsScreen() {
           {privates.length > 0 &&
             privates.map(room => {
               const personId = room.members.find(
-                id => id !== currentUserId
+                id => id !== currentUser.id
               );
 
               const person = members.find(
@@ -576,7 +530,7 @@ export default function ProjectChatsScreen() {
           <ChatPanel>
             {members
               .filter(
-                member => member.id !== currentUserId
+                member => member.id !== currentUser.id
               )
               .map(member => (
                 <Pressable
@@ -664,7 +618,7 @@ export default function ProjectChatsScreen() {
               }}
             >
               ¿Eliminar «{deleteTarget?.name}»? Se
-              borrarán los mensajes guardados en este dispositivo.
+              borrarán sus mensajes de demostración.
             </Text>
 
             <View style={styles.actions}>
@@ -695,21 +649,6 @@ export default function ProjectChatsScreen() {
 }
 
 const styles = StyleSheet.create({
-  stateContainer: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 18,
-    gap: 18,
-  },
-
-  stateContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-
   scroll: {
     alignItems: 'center',
     paddingBottom: 36,

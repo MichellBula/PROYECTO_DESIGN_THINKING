@@ -18,23 +18,22 @@ import { BoardCanvas } from '@/features/board/presentation/components/BoardCanva
 import { BoardToolbar } from '@/features/board/presentation/components/BoardToolbar';
 import { useBoardViewModel } from '@/features/board/presentation/viewmodels/useBoardViewModel';
 
-import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 import { useCollaboration } from '@/features/collaboration/presentation/context/CollaborationContext';
+import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
 
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 
 import type { RootStackParamList } from '@/navigation/types';
 import type { RouteProp } from '@react-navigation/native';
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
-  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -62,47 +61,21 @@ const { projectId, roomId } = route.params;
 
   const theme = useTheme();
   const { isDark } = useThemeSettings();
-  const { idUsuario } = useAuth();
-  const currentUserId = idUsuario === null ? '' : String(idUsuario);
-  const { rooms, projectFor, loadProject, canAccessProject } = useCollaboration();
-
-  const [projectStatus, setProjectStatus] =
-    useState<'loading' | 'ready' | 'error'>('loading');
-  const [projectError, setProjectError] = useState('');
-  const [reloadCount, setReloadCount] = useState(0);
-
-  // Consulta los permisos reales al abrir el tablero.
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setProjectStatus('loading');
-    setProjectError('');
-
-    void loadProject(projectId)
-      .then(() => {
-        if (active) setProjectStatus('ready');
-      })
-      .catch(caught => {
-        if (!active) return;
-        setProjectError(caught instanceof Error
-          ? caught.message
-          : 'No se pudo consultar el proyecto.');
-        setProjectStatus('error');
-      });
-
-    return () => { active = false; };
-  }, [loadProject, projectId, reloadCount]));
+  const { currentUser, projects } = useDemoProjects();
+  const { rooms, canAccessProject } = useCollaboration();
 
   const room = rooms.find(
     item => item.id === roomId && item.projectId === projectId
   );
 
-  const project = projectFor(projectId);
+  const project = projects.find(
+    item => item.id === projectId
+  );
 
   const allowed =
-    projectStatus === 'ready' &&
     !!project &&
     room?.type === 'group' &&
-    room.members.includes(currentUserId) &&
+    room.members.includes(currentUser.id) &&
     canAccessProject(projectId);
 
   const {
@@ -356,7 +329,7 @@ const { projectId, roomId } = route.params;
   // VALIDAR ACCESO
   // ======================================================
 
-  if (projectStatus !== 'ready' || !allowed) {
+  if (!allowed) {
     return (
       <View
         style={[
@@ -364,34 +337,15 @@ const { projectId, roomId } = route.params;
           { backgroundColor: theme.background },
         ]}
       >
-        {projectStatus === 'loading' ? (
-          <View style={{ alignItems: 'center', gap: 12 }}>
-            <ActivityIndicator color={theme.primary} />
-            <Text style={{ color: theme.textSecondary }}>
-              Cargando tablero del proyecto...
-            </Text>
-          </View>
-        ) : (
-          <Text accessibilityRole="alert" style={{
-            color: theme.text, textAlign: 'center',
-          }}>
-            {projectStatus === 'error'
-              ? projectError
-              : 'Este tablero existe solo para los integrantes del chat grupal.'}
-          </Text>
-        )}
-
-        {projectStatus === 'error' && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setReloadCount(value => value + 1)}
-            style={[styles.backFallback, { backgroundColor: theme.backgroundSelected }]}
-          >
-            <Text style={{ color: theme.text, fontWeight: '700' }}>
-              Reintentar
-            </Text>
-          </Pressable>
-        )}
+        <Text
+          style={{
+            color: theme.text,
+            textAlign: 'center',
+          }}
+        >
+          Este tablero existe solo para los integrantes del
+          chat grupal.
+        </Text>
 
         <Pressable
           onPress={back}
