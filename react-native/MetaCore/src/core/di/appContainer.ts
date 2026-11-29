@@ -12,6 +12,10 @@ import { AvanceRepositoryImpl } from '@/features/avance/data/repositories/Avance
 import { ComentarioRemoteDatasource } from '@/features/comentario/data/datasources/ComentarioRemoteDatasource';
 import { ComentarioRepositoryImpl } from '@/features/comentario/data/repositories/ComentarioRepositoryImpl';
 
+// Home
+import { HomeRemoteDataSource } from '@/features/home/data/datasources/HomeRemoteDataSource';
+import { HomeRepositoryImpl } from '@/features/home/data/repositories/HomeRepositoryImpl';
+
 // Board
 import { BoardRepositoryImpl } from '@/features/board/data/repositories/BoardRepositoryImpl';
 
@@ -33,9 +37,7 @@ import { TOKENS } from './tokens';
 
 export const appContainer = new Container();
 
-// ======================================================
 // AUTENTICACIÓN
-// ======================================================
 
 const authDataSource =
   new AuthRemoteDataSourceImpl(RobleClient.instance);
@@ -45,9 +47,7 @@ appContainer.register(
   new AuthRepositoryImpl(authDataSource)
 );
 
-// ======================================================
 // AVANCES
-// ======================================================
 
 const avanceDataSource =
   new AvanceRemoteDatasource(RobleClient.instance);
@@ -57,9 +57,7 @@ appContainer.register(
   new AvanceRepositoryImpl(avanceDataSource)
 );
 
-// ======================================================
 // COMENTARIOS
-// ======================================================
 
 const comentarioDataSource =
   new ComentarioRemoteDatasource(RobleClient.instance);
@@ -69,18 +67,27 @@ appContainer.register(
   new ComentarioRepositoryImpl(comentarioDataSource)
 );
 
-// ======================================================
+// HOME
+
+const homeDataSource =
+  new HomeRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.HomeRepository,
+  new HomeRepositoryImpl(
+    homeDataSource,
+    appContainer.resolve(TOKENS.ComentarioRepository)
+  )
+);
+
 // TABLERO
-// ======================================================
 
 appContainer.register(
   TOKENS.BoardRepository,
   new BoardRepositoryImpl()
 );
 
-// ======================================================
 // CHATS
-// ======================================================
 
 const chatDataSource =
   new ChatLocalDataSource();
@@ -90,9 +97,7 @@ appContainer.register(
   new ChatRepositoryImpl(chatDataSource)
 );
 
-// ======================================================
 // PROYECTOS
-// ======================================================
 
 const projectDataSource =
   new ProjectLocalDataSource();
@@ -102,34 +107,24 @@ appContainer.register(
   new ProjectRepositoryImpl(projectDataSource)
 );
 
-// ======================================================
 // ESTADÍSTICAS DEL USUARIO
-// ======================================================
 
 const usuarioStatsDataSource =
-  new UsuarioStatsRemoteDataSource(
-    RobleClient.instance
-  );
+  new UsuarioStatsRemoteDataSource(RobleClient.instance);
 
 appContainer.register(
   TOKENS.UsuarioStatsRepository,
-  new UsuarioStatsRepositoryImpl(
-    usuarioStatsDataSource
-  )
+  new UsuarioStatsRepositoryImpl(usuarioStatsDataSource)
 );
 
 appContainer.register(
   TOKENS.UsuarioStatsService,
   new UsuarioStatsService(
-    appContainer.resolve(
-      TOKENS.UsuarioStatsRepository
-    )
+    appContainer.resolve(TOKENS.UsuarioStatsRepository)
   )
 );
 
-// ======================================================
 // REPOSITORIOS
-// ======================================================
 
 export const authRepository =
   appContainer.resolve(TOKENS.AuthRepository);
@@ -139,6 +134,9 @@ export const avanceRepository =
 
 export const comentarioRepository =
   appContainer.resolve(TOKENS.ComentarioRepository);
+
+export const homeRepository =
+  appContainer.resolve(TOKENS.HomeRepository);
 
 export const boardRepository =
   appContainer.resolve(TOKENS.BoardRepository);
@@ -150,15 +148,9 @@ export const projectRepository =
   appContainer.resolve(TOKENS.ProjectRepository);
 
 export const usuarioStatsRepository =
-  appContainer.resolve(
-    TOKENS.UsuarioStatsRepository
-  );
+  appContainer.resolve(TOKENS.UsuarioStatsRepository);
 
-// ======================================================
 // SERVICIOS
-// ======================================================
 
 export const usuarioStatsService =
-  appContainer.resolve(
-    TOKENS.UsuarioStatsService
-  );
+  appContainer.resolve(TOKENS.UsuarioStatsService);

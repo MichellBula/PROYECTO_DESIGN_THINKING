@@ -1,8 +1,13 @@
-
 import { SymbolView } from 'expo-symbols';
-import { StyleSheet, Text, View } from 'react-native';
+
+import {
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { useTheme } from '@/theme/useTheme';
+
 import type { HomeEvent } from '../../domain/entities/HomeEvent';
 
 type EventCardProps = {
@@ -10,6 +15,7 @@ type EventCardProps = {
 };
 
 export function EventCard({ event }: EventCardProps) {
+
   const theme = useTheme();
 
   const icon =
@@ -31,15 +37,22 @@ export function EventCard({ event }: EventCardProps) {
             web: 'description',
           } as const;
 
+  // Utilizar el tipo registrado en Roble
   const typeLabel =
-    event.kind === 'avance'
-      ? 'Avance'
-      : event.kind === 'reunion'
-        ? 'Reunión'
-        : 'Tarea';
+    event.typeLabel ??
+    (
+      event.kind === 'avance'
+        ? 'Avance'
+        : event.kind === 'reunion'
+          ? 'Reunión'
+          : event.kind === 'tarea'
+            ? 'Tarea'
+            : 'Evento'
+    );
 
   return (
     <View style={styles.row}>
+
       <View
         style={[
           styles.iconBox,
@@ -54,19 +67,27 @@ export function EventCard({ event }: EventCardProps) {
       </View>
 
       <View style={styles.details}>
+
         <Text
-          style={[styles.title, { color: theme.text }]}
+          style={[
+            styles.title,
+            { color: theme.text },
+          ]}
         >
           {event.title}
         </Text>
 
         <Text
-          style={[styles.date, { color: theme.primary }]}
+          style={[
+            styles.date,
+            { color: theme.primary },
+          ]}
         >
           {event.dateLabel}
         </Text>
 
         <View style={styles.metaRow}>
+
           <Text
             numberOfLines={1}
             style={[
@@ -78,6 +99,7 @@ export function EventCard({ event }: EventCardProps) {
           </Text>
 
           <Text
+            numberOfLines={1}
             style={[
               styles.meta,
               { color: theme.textSecondary },
@@ -85,6 +107,7 @@ export function EventCard({ event }: EventCardProps) {
           >
             {typeLabel}
           </Text>
+
         </View>
       </View>
     </View>
@@ -92,11 +115,13 @@ export function EventCard({ event }: EventCardProps) {
 }
 
 const styles = StyleSheet.create({
+
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
+
   iconBox: {
     width: 48,
     height: 48,
@@ -104,28 +129,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   details: {
     flex: 1,
     gap: 3,
   },
+
   title: {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '600',
   },
+
   date: {
     fontSize: 11,
     lineHeight: 16,
     fontWeight: '500',
   },
+
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+
   meta: {
     flex: 1,
     fontSize: 10,
     lineHeight: 14,
   },
+
 });

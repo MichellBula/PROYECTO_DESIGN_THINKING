@@ -1,23 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
 
 import {
+  ActivityIndicator,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
-import { AppScrollView } from '@/core/components/ui/app-scroll-view';
 
 import { BackgroundGradients } from '@/theme/theme';
 
-import { EventCard } from '@/features/home/presentation/components/EventCard';
-import { PostCard } from '@/features/home/presentation/components/PostCard';
-
-import {
-  demoEvents,
-  demoPosts,
-} from '@/features/home/data/home-demo';
 
 import { useHomeViewModel } from '@/features/home/presentation/viewmodels/useHomeViewModel';
 
@@ -25,31 +19,48 @@ import {
   useTheme,
   useThemeSettings,
 } from '@/theme/useTheme';
+import { AppScrollView } from '@/core/components/ui/app-scroll-view';
+import { PostCard } from '../components/PostCard';
+import { EventCard } from '../components/EventCard';
 
 export default function HomeScreen() {
+
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
   const {
+    userName,
     showAllEvents,
     posts,
     visibleEvents,
+    loading,
+    error,
+    actionError,
+    refresh,
     toggleEvents,
     toggleLike,
     addComment,
-  } = useHomeViewModel(demoEvents, demoPosts);
+  } = useHomeViewModel();
 
   return (
     <LinearGradient
-      colors={
-        BackgroundGradients[isDark ? 'dark' : 'light']
-      }
+      colors={BackgroundGradients[isDark ? 'dark' : 'light']}
       locations={[0, 0.24, 0.6, 1]}
       style={styles.container}
     >
       <AppScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => {
+              void refresh();
+            }}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
       >
         <View style={styles.content}>
 
@@ -62,7 +73,7 @@ export default function HomeScreen() {
                 { color: theme.text },
               ]}
             >
-              Hola, Alejandra!
+              Hola, {userName.split(' ')[0]}!
             </Text>
 
             <Text
@@ -74,6 +85,67 @@ export default function HomeScreen() {
               ¿Qué deseas hacer hoy?
             </Text>
           </View>
+
+          {/* Estado de carga */}
+
+          {loading && posts.length === 0 && (
+            <ActivityIndicator
+              size="large"
+              color={theme.primary}
+            />
+          )}
+
+          {/* Error al consultar Roble */}
+
+          {error && (
+            <View
+              style={[
+                styles.messageBox,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.messageText,
+                  { color: theme.text },
+                ]}
+              >
+                {error}
+              </Text>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void refresh();
+                }}
+              >
+                <Text
+                  style={[
+                    styles.seeAll,
+                    { color: theme.primary },
+                  ]}
+                >
+                  Reintentar
+                </Text>
+              </Pressable>
+            </View>
+          )}
+
+          {/* Error de likes o comentarios */}
+
+          {actionError && (
+            <Text
+              style={[
+                styles.messageText,
+                { color: theme.danger },
+              ]}
+            >
+              {actionError}
+            </Text>
+          )}
 
           {/* Próximos eventos */}
 
@@ -97,9 +169,7 @@ export default function HomeScreen() {
                   { color: theme.primary },
                 ]}
               >
-                {showAllEvents
-                  ? 'Ver menos'
-                  : 'Ver todos'}
+                {showAllEvents ? 'Ver menos' : 'Ver todos'}
               </Text>
             </Pressable>
           </View>
@@ -119,6 +189,12 @@ export default function HomeScreen() {
                 event={event}
               />
             ))}
+
+            {!loading && !error && visibleEvents.length === 0 && (
+              <Text style={{ color: theme.textSecondary }}>
+                No tienes eventos próximos registrados.
+              </Text>
+            )}
           </View>
 
           {/* Publicaciones */}
@@ -141,6 +217,12 @@ export default function HomeScreen() {
             />
           ))}
 
+          {!loading && !error && posts.length === 0 && (
+            <Text style={{ color: theme.textSecondary }}>
+              Aún no hay publicaciones en Roble.
+            </Text>
+          )}
+
         </View>
       </AppScrollView>
     </LinearGradient>
@@ -148,6 +230,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+
   container: {
     flex: 1,
   },
@@ -221,4 +304,17 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     fontWeight: '700',
   },
+
+  messageBox: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    gap: 10,
+  },
+
+  messageText: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+
 });

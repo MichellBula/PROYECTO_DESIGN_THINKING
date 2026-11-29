@@ -1,4 +1,3 @@
-
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '@/theme/useTheme';
+
 import type {
   HomePost,
   PostCategory,
@@ -18,11 +18,10 @@ import type {
 
 type PostCardProps = {
   post: HomePost;
-  onToggleLike: (id: string) => void;
-  onAddComment: (id: string, text: string) => void;
+  onToggleLike: (id: string) => Promise<void>;
+  onAddComment: (id: string, text: string) => Promise<boolean>;
 };
 
-// Iconos correspondientes a cada categoría.
 const POST_ICONS = {
   videojuegos: {
     ios: 'gamecontroller.fill',
@@ -39,12 +38,18 @@ const POST_ICONS = {
     android: 'menu_book',
     web: 'menu_book',
   },
+  general: {
+    ios: 'square.grid.2x2.fill',
+    android: 'category',
+    web: 'category',
+  },
 } as const;
 
 const CATEGORY_NAMES: Record<PostCategory, string> = {
   videojuegos: 'Videojuegos',
   bienestar: 'Bienestar estudiantil',
   educacion: 'Educación',
+  general: 'General',
 };
 
 export function PostCard({
@@ -52,20 +57,37 @@ export function PostCard({
   onToggleLike,
   onAddComment,
 }: PostCardProps) {
+
   const theme = useTheme();
 
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const [commentText, setCommentText] = useState('');
+  const [sendingComment, setSendingComment] = useState(false);
 
-  function sendComment() {
+  // Enviar comentario a Roble
+  async function sendComment() {
+
     const text = commentText.trim();
 
-    if (!text) return;
+    if (!text || sendingComment) return;
 
-    onAddComment(post.id, text);
-    setCommentText('');
+    setSendingComment(true);
+
+    try {
+
+      const success = await onAddComment(post.id, text);
+
+      if (success) {
+        setCommentText(
+          current => current === text ? '' : current
+        );
+      }
+
+    } finally {
+      setSendingComment(false);
+    }
   }
 
   return (
@@ -78,8 +100,11 @@ export function PostCard({
         },
       ]}
     >
-      {/* Autor de la publicación */}
+
+      {/* AUTOR */}
+
       <View style={styles.authorRow}>
+
         <View
           style={[
             styles.avatar,
@@ -97,8 +122,12 @@ export function PostCard({
         </View>
 
         <View style={styles.authorInfo}>
+
           <Text
-            style={[styles.author, { color: theme.text }]}
+            style={[
+              styles.author,
+              { color: theme.text },
+            ]}
           >
             {post.author}
           </Text>
@@ -112,6 +141,7 @@ export function PostCard({
           >
             {post.authorInfo}
           </Text>
+
         </View>
 
         <Pressable
@@ -128,6 +158,7 @@ export function PostCard({
             ···
           </Text>
         </Pressable>
+
       </View>
 
       {menuOpen && (
@@ -149,8 +180,13 @@ export function PostCard({
         </Pressable>
       )}
 
+      {/* PUBLICACIÓN */}
+
       <Text
-        style={[styles.title, { color: theme.text }]}
+        style={[
+          styles.title,
+          { color: theme.text },
+        ]}
       >
         {post.title}
       </Text>
@@ -164,13 +200,15 @@ export function PostCard({
         {post.description}
       </Text>
 
-      {/* Imagen de ejemplo sustituida por un icono */}
+      {/* CATEGORÍA */}
+
       <View
         style={[
           styles.visualContainer,
           { backgroundColor: theme.badgeBackground },
         ]}
       >
+
         <View
           style={[
             styles.visualCircle,
@@ -190,12 +228,15 @@ export function PostCard({
             { color: theme.primary },
           ]}
         >
-          {CATEGORY_NAMES[post.category]}
+          {post.categoryLabel || CATEGORY_NAMES[post.category]}
         </Text>
+
       </View>
 
-      {/* Reacciones de la publicación */}
+      {/* LIKES Y COMENTARIOS */}
+
       <View style={styles.actions}>
+
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -204,8 +245,11 @@ export function PostCard({
               : 'Dar me gusta'
           }
           style={styles.actionButton}
-          onPress={() => onToggleLike(post.id)}
+          onPress={() => {
+            void onToggleLike(post.id);
+          }}
         >
+
           <SymbolView
             name={{
               ios: post.likedByMe
@@ -229,6 +273,7 @@ export function PostCard({
           <Text style={{ color: theme.textSecondary }}>
             {post.likes}
           </Text>
+
         </Pressable>
 
         <Pressable
@@ -237,6 +282,7 @@ export function PostCard({
           style={styles.actionButton}
           onPress={() => setCommentsOpen(!commentsOpen)}
         >
+
           <SymbolView
             name={{
               ios: 'bubble.left',
@@ -250,6 +296,7 @@ export function PostCard({
           <Text style={{ color: theme.textSecondary }}>
             {post.comments.length}
           </Text>
+
         </Pressable>
 
         <Text
@@ -260,6 +307,7 @@ export function PostCard({
         >
           {post.timeLabel}
         </Text>
+
       </View>
 
       {saved && (
@@ -268,14 +316,17 @@ export function PostCard({
         </Text>
       )}
 
-      {/* Comentarios locales hasta conectar Roble */}
+      {/* COMENTARIOS */}
+
       {commentsOpen && (
+
         <View
           style={[
             styles.commentsSection,
             { borderTopColor: theme.border },
           ]}
         >
+
           <Text
             style={[
               styles.commentsTitle,
@@ -285,7 +336,8 @@ export function PostCard({
             Comentarios
           </Text>
 
-          {post.comments.map((comment) => (
+          {post.comments.map(comment => (
+
             <View
               key={comment.id}
               style={[
@@ -293,6 +345,7 @@ export function PostCard({
                 { backgroundColor: theme.cardTint },
               ]}
             >
+
               <Text
                 style={[
                   styles.commentAuthor,
@@ -302,21 +355,24 @@ export function PostCard({
                 {comment.author}
               </Text>
 
-              <Text
-                style={{ color: theme.textSecondary }}
-              >
+              <Text style={{ color: theme.textSecondary }}>
                 {comment.text}
               </Text>
+
             </View>
+
           ))}
 
           <View style={styles.inputRow}>
+
             <TextInput
               value={commentText}
               onChangeText={setCommentText}
               placeholder="Escribe un comentario..."
               placeholderTextColor={theme.textSecondary}
-              onSubmitEditing={sendComment}
+              onSubmitEditing={() => {
+                void sendComment();
+              }}
               style={[
                 styles.input,
                 {
@@ -330,12 +386,16 @@ export function PostCard({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Enviar comentario"
+              disabled={sendingComment}
               style={[
                 styles.sendButton,
                 { backgroundColor: theme.primary },
               ]}
-              onPress={sendComment}
+              onPress={() => {
+                void sendComment();
+              }}
             >
+
               <SymbolView
                 name={{
                   ios: 'arrow.up',
@@ -345,15 +405,21 @@ export function PostCard({
                 size={19}
                 tintColor={theme.onPrimary}
               />
+
             </Pressable>
+
           </View>
+
         </View>
+
       )}
+
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+
   card: {
     borderWidth: 1,
     borderRadius: 24,
@@ -365,11 +431,13 @@ const styles = StyleSheet.create({
     shadowRadius: 9,
     elevation: 2,
   },
+
   authorRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+
   avatar: {
     width: 36,
     height: 36,
@@ -377,38 +445,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   avatarLetter: {
     fontSize: 18,
     fontWeight: '700',
   },
+
   authorInfo: {
     flex: 1,
     gap: 2,
   },
+
   author: {
     fontSize: 14,
     fontWeight: '600',
   },
+
   authorSubtitle: {
     fontSize: 10,
   },
+
   more: {
     fontSize: 24,
     fontWeight: '700',
   },
+
   menuOption: {
     padding: 12,
     borderRadius: 12,
   },
+
   title: {
     fontSize: 18,
     lineHeight: 25,
     fontWeight: '600',
   },
+
   description: {
     fontSize: 13,
     lineHeight: 19,
   },
+
   visualContainer: {
     width: '100%',
     height: 154,
@@ -417,6 +494,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+
   visualCircle: {
     width: 88,
     height: 88,
@@ -424,46 +502,56 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   categoryText: {
     fontSize: 12,
     fontWeight: '600',
   },
+
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 18,
   },
+
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingVertical: 4,
   },
+
   time: {
     fontSize: 11,
   },
+
   commentsSection: {
     borderTopWidth: 1,
     paddingTop: 14,
     gap: 10,
   },
+
   commentsTitle: {
     fontSize: 14,
     fontWeight: '700',
   },
+
   comment: {
     padding: 10,
     borderRadius: 12,
     gap: 4,
   },
+
   commentAuthor: {
     fontSize: 12,
     fontWeight: '700',
   },
+
   inputRow: {
     flexDirection: 'row',
     gap: 8,
   },
+
   input: {
     flex: 1,
     borderWidth: 1,
@@ -471,6 +559,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+
   sendButton: {
     width: 42,
     height: 42,
@@ -478,4 +567,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
 });
