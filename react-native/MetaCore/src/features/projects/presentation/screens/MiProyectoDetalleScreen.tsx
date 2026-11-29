@@ -1,25 +1,69 @@
 import { AppScrollView } from '@/core/components/ui/app-scroll-view';
-import { getDemoEvents, getDemoProgress } from '@/features/collaboration/data/demo-members';
-import { ChatBackTitle, ChatButton } from '@/features/collaboration/presentation/components/ChatUI';
-import { useCollaboration } from '@/features/collaboration/presentation/context/CollaborationContext';
-import { formatClosingDate } from '@/features/projects/domain/utils/ProjectDateUtils';
-import { ProjectIcon, ProjectPanel, ProjectTag } from '@/features/projects/presentation/components/ProjectUI';
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
-import type { RootStackParamList } from '@/navigation/types';
+
+import {
+  ChatBackTitle,
+  ChatButton,
+} from '@/features/collaboration/presentation/components/ChatUI';
+
+import {
+  ProjectPanel,
+  ProjectTag,
+} from '@/features/projects/presentation/components/ProjectUI';
+
+import {
+  formatClosingDate,
+} from '@/features/projects/domain/utils/ProjectDateUtils';
+
+import {
+  useMiProyectoDetalleViewModel,
+} from '../viewmodels/useMisProyectosViewModel';
+
+import type {
+  RootStackParamList,
+} from '@/navigation/types';
+
 import { BackgroundGradients } from '@/theme/theme';
-import { useTheme, useThemeSettings } from '@/theme/useTheme';
-import type { RouteProp } from '@react-navigation/native';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+import {
+  useTheme,
+  useThemeSettings,
+} from '@/theme/useTheme';
+
+import type {
+  RouteProp,
+} from '@react-navigation/native';
+
+import {
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
+
+import type {
+  NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
+
 import { LinearGradient } from 'expo-linear-gradient';
+
 import { SymbolView } from 'expo-symbols';
+
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-type Panel = 'participantes' | 'eventos' | 'avances' | null;
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
-export default function MiProyectoDetailScreen() {
-    const navigation =
+type Panel =
+  | 'participantes'
+  | 'avances'
+  | null;
+
+export default function MiProyectoDetalleScreen() {
+  const navigation =
     useNavigation<
       NativeStackNavigationProp<
         RootStackParamList,
@@ -29,180 +73,605 @@ export default function MiProyectoDetailScreen() {
 
   const route =
     useRoute<
-      RouteProp<RootStackParamList, 'MiProyectoDetalle'>
+      RouteProp<
+        RootStackParamList,
+        'MiProyectoDetalle'
+      >
     >();
-  const { id } = route.params;
-  const theme = useTheme();
-  const { isDark } = useThemeSettings();
-  const { projects, currentUser } = useDemoProjects();
-  const { membersFor, canAccessProject } = useCollaboration();
-  const [panel, setPanel] = useState<Panel>(null);
-  const project = projects.find(item => item.id === id);
 
-  if (!project || !canAccessProject(id)) {
-    return (
-      <View style={[styles.empty, { backgroundColor: theme.background }]}>
-        <Text style={{ color: theme.text, fontWeight: '700' }}>Proyecto no disponible</Text>
-        <ChatButton label="Volver a Mis proyectos" onPress={() => navigation.replace('MainTabs', {
-          screen: 'MisProyectos',
-        })} />
-      </View>
+  const theme = useTheme();
+
+  const { isDark } = useThemeSettings();
+
+  const { id } = route.params;
+
+  const vm = useMiProyectoDetalleViewModel(
+    Number(id)
+  );
+
+  const [panel, setPanel] =
+    useState<Panel>(null);
+
+  const proyecto = vm.proyecto;
+
+  function volver() {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.replace('MainTabs', {
+        screen: 'MisProyectos',
+      });
+    }
+  }
+
+  function choosePanel(
+    siguiente: Exclude<Panel, null>
+  ) {
+    setPanel(actual =>
+      actual === siguiente
+        ? null
+        : siguiente
     );
   }
 
-  const members = membersFor(project.id);
-  const progress = getDemoProgress(project.id);
-  const myRole = members.find(member => member.id === currentUser.id)?.role ?? 'Integrante';
-  const events = getDemoEvents(project.id);
+  function abrirEventos() {
+    if (!proyecto) return;
 
-  function choosePanel(next: Exclude<Panel, null>) {
-    setPanel(current => current === next ? null : next);
+    navigation.push('EventosProyecto', {
+      idProyecto: proyecto.idProyecto,
+      nombreProyecto: proyecto.nombre,
+    });
   }
 
   return (
     <View style={{ flex: 1 }}>
-      <LinearGradient colors={BackgroundGradients[isDark ? 'dark' : 'light']}
-        locations={[0, 0.24, 0.6, 1]} style={{ flex: 1 }}>
-        <AppScrollView contentContainerStyle={styles.scroll}>
+
+      <LinearGradient
+        colors={
+          BackgroundGradients[
+            isDark ? 'dark' : 'light'
+          ]
+        }
+        locations={[0, 0.24, 0.6, 1]}
+        style={{ flex: 1 }}
+      >
+        <AppScrollView
+          contentContainerStyle={styles.scroll}
+        >
           <View style={styles.content}>
-            <ChatBackTitle title="Mis proyectos" onBack={() => navigation.replace('MainTabs', {
-              screen: 'MisProyectos',
-            })} />
 
-            <ProjectPanel>
-              <View style={styles.identity}>
-                <ProjectIcon project={project} size={72} />
-                <View style={{ flex: 1, gap: 6 }}>
-                  <Text style={[styles.name, { color: theme.text }]}>{project.name}</Text>
-                  <Text style={[styles.secondary, { color: theme.textSecondary }]}>{project.category}</Text>
-                </View>
-              </View>
-              <Text style={[styles.secondary, { color: theme.textSecondary }]}>Líder: {project.leader}</Text>
-              <View style={styles.tags}>
-                <ProjectTag label={`${members.length} integrantes`} />
-                <ProjectTag label={`${project.vacancies} vacantes`} accent />
-              </View>
-              <Text style={[styles.secondary, { color: theme.textSecondary }]}>Tu rol: {myRole}</Text>
-            </ProjectPanel>
+            <ChatBackTitle
+              title="Mis proyectos"
+              onBack={volver}
+            />
 
-            <View style={styles.section}>
-              <Text style={[styles.heading, { color: theme.text }]}>Roles disponibles:</Text>
-              {project.roles.length ? project.roles.map(role => (
-                <ProjectTag key={role.id} label={`${role.name} · ${role.quantity}`} />
-              )) : <Text style={{ color: theme.textSecondary }}>Sin roles registrados.</Text>}
-            </View>
-
-            <ProjectPanel>
-              <Text style={[styles.heading, { color: theme.text }]}>Descripción:</Text>
-              <Text style={[styles.body, { color: theme.textSecondary }]}>{project.description}</Text>
-            </ProjectPanel>
-
-            {project.objective && (
+            {vm.cargando ? (
               <ProjectPanel>
-                <Text style={[styles.heading, { color: theme.text }]}>Objetivo general:</Text>
-                <Text style={[styles.body, { color: theme.textSecondary }]}>{project.objective}</Text>
-              </ProjectPanel>
-            )}
+                <ActivityIndicator
+                  size="large"
+                  color={theme.primary}
+                />
 
-            <ProjectPanel>
-              <Text style={[styles.heading, { color: theme.text }]}>Requisitos:</Text>
-              {project.requirements.map((req, index) => (
-                <Text key={`${index}-${req}`} style={[styles.body, { color: theme.textSecondary }]}>• {req}</Text>
-              ))}
-            </ProjectPanel>
-
-            <View style={[styles.datePanel, {
-              backgroundColor: theme.backgroundSelected, borderColor: theme.border,
-            }]}>
-              <Text style={[styles.secondary, { color: theme.textSecondary }]}>Fecha de cierre convocatoria:</Text>
-              <Text style={{ color: theme.primary, fontSize: 22, fontWeight: '700' }}>
-                {formatClosingDate(project.closingDate)}
-              </Text>
-            </View>
-
-            <ProjectPanel>
-              <Text style={[styles.heading, { color: theme.text }]}>Opciones del proyecto:</Text>
-              <ChatButton label="Lista de participantes" secondary onPress={() => choosePanel('participantes')} />
-              <ChatButton label="Eventos" secondary onPress={() => choosePanel('eventos')} />
-              <ChatButton label="Avances" secondary onPress={() => choosePanel('avances')} />
-            </ProjectPanel>
-
-            {panel && (
-              <ProjectPanel>
-                <Text style={[styles.heading, { color: theme.text }]}>
-                  {panel === 'participantes' ? 'Participantes del proyecto' :
-                    panel === 'eventos' ? 'Eventos del proyecto' : 'Avances del proyecto'}
+                <Text
+                  style={{
+                    color: theme.textSecondary,
+                    textAlign: 'center',
+                  }}
+                >
+                  Cargando proyecto...
                 </Text>
-                {panel === 'participantes' && members.map(member => (
-                  <View key={member.id} style={[styles.member, { borderBottomColor: theme.border }]}>
-                    <Text style={{ color: theme.text, flex: 1, fontWeight: '600' }}>{member.name}</Text>
-                    <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{member.role}</Text>
-                  </View>
-                ))}
-                {panel === 'eventos' && events.map(event => (
-                  <View key={event.id} style={{ gap: 3 }}>
-                    <Text style={{ color: theme.text, fontWeight: '600' }}>{event.title}</Text>
-                    <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{event.date}</Text>
-                  </View>
-                ))}
-                {panel === 'avances' && (
-                  <>
-                    <Text style={{ color: theme.textSecondary }}>
-                      Progreso de demostración: {progress}%
-                    </Text>
-                    <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
-                      <View style={{ width: `${progress}%`, height: '100%',
-                        backgroundColor: theme.primary, borderRadius: 8 }} />
-                    </View>
-                    <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
-                      El registro de nuevos avances se conectará en la siguiente fase.
-                    </Text>
-                  </>
-                )}
               </ProjectPanel>
+
+            ) : vm.error || !proyecto ? (
+              <ProjectPanel>
+                <Text
+                  style={{
+                    color: theme.danger,
+                  }}
+                >
+                  {vm.error || 'Proyecto no disponible.'}
+                </Text>
+
+                <ChatButton
+                  label="Volver a intentar"
+                  onPress={vm.refrescar}
+                />
+              </ProjectPanel>
+
+            ) : (
+              <>
+
+                {/* INFORMACIÓN PRINCIPAL */}
+
+                <ProjectPanel>
+                  <View style={styles.identity}>
+
+                    <View
+                      style={[
+                        styles.projectIcon,
+                        {
+                          backgroundColor:
+                            theme.backgroundSelected,
+                        },
+                      ]}
+                    >
+                      <SymbolView
+                        name={{
+                          ios: 'graduationcap',
+                          android: 'school',
+                          web: 'school',
+                        }}
+                        size={38}
+                        tintColor={theme.primary}
+                      />
+                    </View>
+
+                    <View style={{ flex: 1, gap: 6 }}>
+                      <Text
+                        style={[
+                          styles.name,
+                          { color: theme.text },
+                        ]}
+                      >
+                        {proyecto.nombre}
+                      </Text>
+
+                      <Text
+                        style={[
+                          styles.secondary,
+                          {
+                            color: theme.textSecondary,
+                          },
+                        ]}
+                      >
+                        {proyecto.categoria}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.secondary,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    Líder: {proyecto.lider}
+                  </Text>
+
+                  <View style={styles.tags}>
+                    <ProjectTag
+                      label={`${proyecto.integrantes.length} integrantes`}
+                    />
+
+                    <ProjectTag
+                      label={`${proyecto.vacantes} vacantes`}
+                      accent
+                    />
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.secondary,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    Tu rol: {proyecto.miRol}
+                  </Text>
+                </ProjectPanel>
+
+                {/* ROLES DISPONIBLES */}
+
+                <View style={styles.section}>
+                  <Text
+                    style={[
+                      styles.heading,
+                      { color: theme.text },
+                    ]}
+                  >
+                    Roles disponibles:
+                  </Text>
+
+                  {proyecto.roles.length > 0 ? (
+                    proyecto.roles.map(rol => (
+                      <ProjectTag
+                        key={rol.id}
+                        label={`${rol.nombre} · ${rol.cantidad}`}
+                      />
+                    ))
+                  ) : (
+                    <Text
+                      style={{
+                        color: theme.textSecondary,
+                      }}
+                    >
+                      Sin roles registrados.
+                    </Text>
+                  )}
+                </View>
+
+                {/* DESCRIPCIÓN */}
+
+                <ProjectPanel>
+                  <Text
+                    style={[
+                      styles.heading,
+                      { color: theme.text },
+                    ]}
+                  >
+                    Descripción:
+                  </Text>
+
+                  <Text
+                    style={[
+                      styles.body,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    {proyecto.descripcion ||
+                      'Sin descripción.'}
+                  </Text>
+                </ProjectPanel>
+
+                {/* OBJETIVO */}
+
+                {!!proyecto.objetivo && (
+                  <ProjectPanel>
+                    <Text
+                      style={[
+                        styles.heading,
+                        { color: theme.text },
+                      ]}
+                    >
+                      Objetivo general:
+                    </Text>
+
+                    <Text
+                      style={[
+                        styles.body,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {proyecto.objetivo}
+                    </Text>
+                  </ProjectPanel>
+                )}
+
+                {/* REQUISITOS */}
+
+                <ProjectPanel>
+                  <Text
+                    style={[
+                      styles.heading,
+                      { color: theme.text },
+                    ]}
+                  >
+                    Requisitos:
+                  </Text>
+
+                  {proyecto.requisitos.length > 0 ? (
+                    proyecto.requisitos.map(
+                      (requisito, indice) => (
+                        <Text
+                          key={indice}
+                          style={[
+                            styles.body,
+                            {
+                              color: theme.textSecondary,
+                            },
+                          ]}
+                        >
+                          • {requisito}
+                        </Text>
+                      )
+                    )
+                  ) : (
+                    <Text
+                      style={{
+                        color: theme.textSecondary,
+                      }}
+                    >
+                      Sin requisitos registrados.
+                    </Text>
+                  )}
+                </ProjectPanel>
+
+                {/* CONVOCATORIA */}
+
+                <View
+                  style={[
+                    styles.datePanel,
+                    {
+                      backgroundColor:
+                        theme.backgroundSelected,
+
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.secondary,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    Fecha de cierre convocatoria:
+                  </Text>
+
+                  <Text
+                    style={{
+                      color: theme.primary,
+                      fontSize: 22,
+                      fontWeight: '700',
+                    }}
+                  >
+                    {proyecto.fechaCierre
+                      ? formatClosingDate(
+                          proyecto.fechaCierre
+                        )
+                      : 'Sin fecha registrada'}
+                  </Text>
+                </View>
+
+                {/* OPCIONES DEL PROYECTO */}
+
+                <ProjectPanel>
+                  <Text
+                    style={[
+                      styles.heading,
+                      { color: theme.text },
+                    ]}
+                  >
+                    Opciones del proyecto:
+                  </Text>
+
+                  <ChatButton
+                    label="Lista de participantes"
+                    secondary
+                    onPress={() =>
+                      choosePanel('participantes')
+                    }
+                  />
+
+                  <ChatButton
+                    label="Eventos"
+                    secondary
+                    onPress={abrirEventos}
+                  />
+
+                  <ChatButton
+                    label="Avances"
+                    secondary
+                    onPress={() =>
+                      choosePanel('avances')
+                    }
+                  />
+                </ProjectPanel>
+
+                {/* PARTICIPANTES */}
+
+                {panel === 'participantes' && (
+                  <ProjectPanel>
+                    <Text
+                      style={[
+                        styles.heading,
+                        { color: theme.text },
+                      ]}
+                    >
+                      Participantes del proyecto
+                    </Text>
+
+                    {proyecto.integrantes.map(
+                      integrante => (
+                        <View
+                          key={integrante.idUsuario}
+                          style={[
+                            styles.member,
+                            {
+                              borderBottomColor:
+                                theme.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              color: theme.text,
+                              flex: 1,
+                              fontWeight: '600',
+                            }}
+                          >
+                            {integrante.nombre}
+                          </Text>
+
+                          <Text
+                            style={{
+                              color: theme.textSecondary,
+                              fontSize: 12,
+                            }}
+                          >
+                            {integrante.rol}
+                          </Text>
+                        </View>
+                      )
+                    )}
+                  </ProjectPanel>
+                )}
+
+                {/* AVANCES */}
+
+                {panel === 'avances' && (
+                  <ProjectPanel>
+                    <Text
+                      style={[
+                        styles.heading,
+                        { color: theme.text },
+                      ]}
+                    >
+                      Avances del proyecto
+                    </Text>
+
+                    <Text
+                      style={{
+                        color: theme.textSecondary,
+                      }}
+                    >
+                      {proyecto.progreso === null
+                        ? 'Pendiente de conectar los avances.'
+                        : `Progreso: ${proyecto.progreso}%`}
+                    </Text>
+
+                    <View
+                      style={[
+                        styles.track,
+                        {
+                          backgroundColor:
+                            theme.backgroundSelected,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={{
+                          width: `${proyecto.progreso ?? 0}%`,
+                          height: '100%',
+                          backgroundColor: theme.primary,
+                          borderRadius: 8,
+                        }}
+                      />
+                    </View>
+                  </ProjectPanel>
+                )}
+
+              </>
             )}
+
           </View>
         </AppScrollView>
       </LinearGradient>
 
-      {/* Botón flotante fijo a la derecha y fuera del ScrollView. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Abrir chats del proyecto"
-        onPress={() => navigation.push('ChatsProyecto', {
-          projectId: project.id,
-        })}
-        style={[styles.fab, {
-          backgroundColor: theme.primary,
-          borderColor: theme.onPrimary,
-        }]}
-      >
-        <SymbolView
-          name={{ ios: 'bubble.left.and.bubble.right.fill', android: 'forum', web: 'forum' }}
-          size={25}
-          tintColor={theme.onPrimary}
-        />
-        <Text style={[styles.fabLabel, { color: theme.onPrimary }]}>Chats</Text>
-      </Pressable>
+      {/* BOTÓN DE CHATS */}
+
+      {!vm.cargando && !vm.error && proyecto && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir chats del proyecto"
+          onPress={() =>
+            Alert.alert(
+              'Chats',
+              'Pendiente de conectar los chats con los proyectos reales.'
+            )
+          }
+          style={[
+            styles.fab,
+            {
+              backgroundColor: theme.primary,
+              borderColor: theme.onPrimary,
+            },
+          ]}
+        >
+          <SymbolView
+            name={{
+              ios: 'bubble.left.and.bubble.right.fill',
+              android: 'forum',
+              web: 'forum',
+            }}
+            size={25}
+            tintColor={theme.onPrimary}
+          />
+
+          <Text
+            style={[
+              styles.fabLabel,
+              { color: theme.onPrimary },
+            ]}
+          >
+            Chats
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { alignItems: 'center', paddingBottom: 116 },
-  content: { width: '100%', maxWidth: 640, paddingHorizontal: 24, paddingTop: 14, gap: 19 },
-  empty: { flex: 1, padding: 24, justifyContent: 'center', gap: 20 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  name: { fontSize: 22, fontWeight: '700' },
-  heading: { fontSize: 17, fontWeight: '700' },
-  secondary: { fontSize: 12, lineHeight: 19 },
-  body: { fontSize: 14, lineHeight: 22 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  section: { gap: 10 },
-  datePanel: { borderWidth: 1, borderRadius: 24, padding: 18, gap: 7 },
-  member: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: 12, borderBottomWidth: 1 },
-  track: { width: '100%', height: 9, borderRadius: 8, overflow: 'hidden' },
+  scroll: {
+    alignItems: 'center',
+    paddingBottom: 116,
+  },
+
+  content: {
+    width: '100%',
+    maxWidth: 640,
+    paddingHorizontal: 24,
+    paddingTop: 14,
+    gap: 19,
+  },
+
+  identity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+
+  projectIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  name: {
+    fontSize: 22,
+    fontWeight: '700',
+  },
+
+  heading: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+
+  secondary: {
+    fontSize: 12,
+    lineHeight: 19,
+  },
+
+  body: {
+    fontSize: 14,
+    lineHeight: 22,
+  },
+
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+
+  section: {
+    gap: 10,
+  },
+
+  datePanel: {
+    borderWidth: 1,
+    borderRadius: 24,
+    padding: 18,
+    gap: 7,
+  },
+
+  member: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+
+  track: {
+    width: '100%',
+    height: 9,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
+
   fab: {
     position: 'absolute',
     right: 24,
@@ -218,9 +687,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#2454DE',
     shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 5 },
+    shadowOffset: {
+      width: 0,
+      height: 5,
+    },
     shadowRadius: 10,
     elevation: 8,
   },
-  fabLabel: { fontSize: 15, fontWeight: '700' },
+
+  fabLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

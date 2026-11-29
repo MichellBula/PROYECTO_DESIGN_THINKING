@@ -33,6 +33,7 @@ import { ProjectLocalDataSource } from '@/features/projects/data/datasources/Pro
 import { ProjectRepositoryImpl } from '@/features/projects/data/repositories/ProjectRepositoryImpl';
 
 // Solicitudes
+import { SolicitudCreateRemoteDataSource } from '@/features/projects/data/datasources/SolicitudCreateRemoteDataSource';
 import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
 import { SolicitudRepositoryImpl } from '@/features/projects/data/repositories/SolicitudRepositoryImpl';
 
@@ -42,8 +43,8 @@ import { CreateProjectRepositoryImpl } from '@/features/create-project/data/repo
 
 // Profile
 import { PerfilRemoteDataSource } from '@/features/profile/data/datasources/PerfilRemoteDataSource';
-import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
 import { UsuarioStatsRemoteDataSource } from '@/features/profile/data/datasources/UsuarioStatsRemoteDataSource';
+import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
 import { UsuarioStatsRepositoryImpl } from '@/features/profile/data/repositories/UsuarioStatsRepositoryImpl';
 import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
 
@@ -135,7 +136,8 @@ appContainer.register(
 
 // PROYECTOS
 
-const projectDataSource = new ProjectLocalDataSource();
+const projectDataSource =
+  new ProjectLocalDataSource();
 
 appContainer.register(
   TOKENS.ProjectRepository,
@@ -157,9 +159,15 @@ appContainer.register(
 const solicitudDataSource =
   new SolicitudRemoteDataSource(RobleClient.instance);
 
+const solicitudCreateDataSource =
+  new SolicitudCreateRemoteDataSource(RobleClient.instance);
+
 appContainer.register(
   TOKENS.SolicitudRepository,
-  new SolicitudRepositoryImpl(solicitudDataSource)
+  new SolicitudRepositoryImpl(
+    solicitudDataSource,
+    solicitudCreateDataSource
+  )
 );
 
 // PERFIL
