@@ -62,6 +62,18 @@ export default function ConversationScreen() {
 
   const listRef = useRef<ScrollView>(null);
 
+  // Conserva la lista anterior cuando volvemos desde ella.
+  function backToChats() {
+    const state = navigation.getState();
+    const previous = state.routes[state.index - 1];
+
+    if (previous?.name === 'ChatsProyecto') {
+      navigation.goBack();
+    } else {
+      navigation.replace('ChatsProyecto', { projectId });
+    }
+  }
+
   // Actualiza los integrantes cuando se abre la conversación.
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -91,13 +103,28 @@ export default function ConversationScreen() {
       item.projectId === projectId,
   );
 
+  // Diagnóstico temporal: identifica exactamente qué condición impide entrar.
+  const roomMembership = room?.members.includes(currentUserId) ?? false;
+  const projectPermission = canAccessProject(projectId);
+  const projectRoomsCount = rooms.filter(item => item.projectId === projectId).length;
+
+  const accessReason = !project
+    ? 'No se encontró el proyecto en el contexto de chats.'
+    : !room
+      ? 'La conversación no está disponible entre los chats locales.'
+      : !roomMembership
+        ? 'Tu usuario no figura como participante de esta conversación.'
+        : !projectPermission
+          ? 'Tu usuario no tiene acceso al proyecto en el contexto.'
+          : 'No fue posible abrir esta conversación.';
+
   // Verificamos que el usuario pertenezca al chat.
   const allowed =
     loadStatus === 'ready' &&
     !!project &&
     !!room &&
-    room.members.includes(currentUserId) &&
-    canAccessProject(projectId);
+    roomMembership &&
+    projectPermission;
 
   const members = project
     ? membersFor(projectId)
@@ -157,8 +184,8 @@ export default function ConversationScreen() {
       >
         <View style={styles.stateContainer}>
           <ChatBackTitle
-            title="Chat"
-            onBack={() => navigation.replace('ChatsProyecto', { projectId })}
+            title="CHAT PRUEBA"
+            onBack={backToChats}
           />
 
           {loadStatus === 'loading' ? (
@@ -173,16 +200,41 @@ export default function ConversationScreen() {
               <Text accessibilityRole="alert" style={{ color: theme.text }}>
                 {loadStatus === 'error'
                   ? loadError
-                  : 'No tienes acceso a esta conversación o ya fue eliminada.'}
+                  : accessReason}
               </Text>
+              <View style={[
+                styles.debugPanel,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.border,
+                },
+              ]}>
+                <Text style={{ color: theme.text, fontWeight: '700' }}>
+                  Diagnóstico temporal del chat
+                </Text>
+                <Text style={{ color: theme.textSecondary, lineHeight: 22 }}>
+                  {`Carga: ${loadStatus}\n`}
+                  {`Usuario identificado: ${currentUserId ? 'Sí' : 'No'}\n`}
+                  {`Proyecto encontrado: ${project ? 'Sí' : 'No'}\n`}
+                  {`Conversación encontrada: ${room ? 'Sí' : 'No'}\n`}
+                  {`Usuario en conversación: ${roomMembership ? 'Sí' : 'No'}\n`}
+                  {`Acceso al proyecto: ${projectPermission ? 'Sí' : 'No'}\n`}
+                  {`Chats locales: ${rooms.length}\n`}
+                  {`Chats de este proyecto: ${projectRoomsCount}`}
+                  {loadError ? `\nError de carga: ${loadError}` : ''}
+                </Text>
+              </View>
               <ChatButton
                 label="Reintentar"
-                onPress={() => setReloadCount(value => value + 1)}
+                onPress={() => {
+                  setError('');
+                  setReloadCount(value => value + 1);
+                }}
               />
               <ChatButton
                 label="Volver a chats"
                 secondary
-                onPress={() => navigation.replace('ChatsProyecto', { projectId })}
+                onPress={backToChats}
               />
             </>
           )}
@@ -215,9 +267,7 @@ export default function ConversationScreen() {
             <View style={{ flex: 1 }}>
               <ChatBackTitle
                 title={title ?? 'Chat'}
-                onBack={() =>
-                  navigation.replace('ChatsProyecto', { projectId })
-                }
+                onBack={backToChats}
               />
             </View>
 
@@ -501,6 +551,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+
+  debugPanel: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 14,
+    gap: 8,
   },
 
   titleWithBoard: {
