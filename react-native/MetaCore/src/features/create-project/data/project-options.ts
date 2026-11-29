@@ -1,36 +1,113 @@
-/** Catálogos de ejemplo provenientes de las opciones de UnCampusConnect. */
-export const projectCategories = [
-  'Tecnología', 'Educación', 'Salud', 'Ciencia e investigación',
-  'Arte y diseño', 'Cultura', 'Medio ambiente', 'Sostenibilidad',
-  'Emprendimiento', 'Negocios', 'Marketing y publicidad', 'Comunicación',
-  'Ciencias sociales', 'Comunidad y proyectos sociales', 'Deporte',
-  'Turismo', 'Agricultura', 'Ingeniería', 'Finanzas', 'Innovación', 'Otro',
-];
 
-// No se incluye «Líder de proyecto»: quien publica ya es el líder.
-export const projectRoles = [
-  'Coordinador', 'Investigador', 'Analista', 'Desarrollador', 'Programador',
-  'Desarrollador frontend', 'Desarrollador backend', 'Desarrollador móvil',
-  'Diseñador', 'Diseñador gráfico', 'Diseñador UX/UI', 'Marketing',
-  'Comunicador', 'Redactor', 'Community Manager', 'Fotógrafo', 'Videógrafo',
-  'Administrador', 'Finanzas', 'Logística', 'Ventas', 'Recursos humanos',
-  'Docente', 'Consultor', 'Emprendedor', 'Técnico', 'Asistente', 'Otro',
-];
+// Datos que recibirán los desplegables.
 
-export const projectSkills = [
-  'Liderazgo', 'Trabajo en equipo', 'Comunicación', 'Organización',
-  'Planificación', 'Investigación', 'Análisis de datos',
-  'Resolución de problemas', 'Creatividad', 'Pensamiento crítico',
-  'Innovación', 'Gestión de proyectos', 'Gestión del tiempo', 'Negociación',
-  'Atención al cliente', 'Ventas', 'Marketing', 'Redacción', 'Presentación',
-  'Diseño gráfico', 'Diseño UX/UI', 'Fotografía', 'Edición de video',
-  'Programación', 'Desarrollo web', 'Desarrollo móvil', 'React Native',
-  'Bases de datos', 'Inteligencia artificial', 'Electrónica', 'Arduino',
-  'Contabilidad', 'Finanzas', 'Logística', 'Docencia', 'Inglés', 'Otro',
-];
+import { RobleClient } from "@/core/roble/RobleClient";
 
-export const projectTypes = [
-  'Geoexpofísica', 'Servicios universitarios', 'Proyecto de grado',
-  'Investigación', 'Feria Gamer', 'Grupos estudiantiles', 'Emprendimiento',
-  'Proyecto comunitario', 'Otro',
-];
+export type ProjectOptions = {
+  categories: string[];
+  roles: string[];
+  skills: string[];
+  types: string[];
+};
+
+// Normaliza nombres para evitar duplicados.
+function normalizar(nombre: string): string {
+  return nombre
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+// Extrae los nombres de los registros de Roble.
+function obtenerNombres(
+  registros: Record<string, unknown>[],
+  campos: string[]
+): string[] {
+
+  const opciones = new Map<string, string>();
+
+  for (const registro of registros) {
+
+    for (const campo of campos) {
+      const nombre = registro[campo];
+
+      if (typeof nombre !== 'string') continue;
+
+      const texto = nombre.trim();
+
+      if (!texto) continue;
+
+      opciones.set(normalizar(texto), texto);
+      break;
+    }
+  }
+
+  return Array.from(opciones.values()).sort(
+    (a, b) => a.localeCompare(b, 'es')
+  );
+}
+
+/**
+ * Consulta los catálogos de Roble
+ * para construir las opciones del formulario.
+ */
+export async function loadProjectOptions(): Promise<ProjectOptions> {
+
+  const roble = RobleClient.instance;
+
+  const [
+    categorias,
+    roles,
+    habilidades,
+    tipos,
+  ] = await Promise.all([
+    roble.read('categoria'),
+    roble.read('rol'),
+    roble.read('habilidad'),
+    roble.read('tipo_proyecto'),
+  ]);
+
+  const categories = obtenerNombres(
+    categorias,
+    ['nombre_categoria', 'categoria', 'nombre']
+  );
+
+  const rolesDisponibles = obtenerNombres(
+    roles,
+    ['nombre_rol', 'rol', 'nombre']
+  ).filter(
+    nombre =>
+      !['lider', 'lider de proyecto'].includes(
+        normalizar(nombre)
+      )
+  );
+
+  const skills = obtenerNombres(
+    habilidades,
+    ['nombre_habilidad', 'habilidad', 'nombre']
+  );
+
+  const types = obtenerNombres(
+    tipos,
+    ['nombre_tipo_proyecto', 'tipo_proyecto', 'nombre']
+  );
+
+  if (
+    categories.length === 0 ||
+    rolesDisponibles.length === 0 ||
+    skills.length === 0 ||
+    types.length === 0
+  ) {
+    throw new Error(
+      'No fue posible cargar todos los catálogos de Roble.'
+    );
+  }
+
+  return {
+    categories,
+    roles: rolesDisponibles,
+    skills,
+    types,
+  };
+}

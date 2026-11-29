@@ -1,30 +1,40 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+
+import { useDI } from '@/core/di/DIProvider';
+import { TOKENS } from '@/core/di/tokens';
+
+import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 
 import {
-    emptyProjectInput,
-    type CreateProjectInput,
-    type CreateProjectResult,
+  emptyProjectInput,
+  type CreateProjectInput,
 } from '../../domain/entities/CreateProjectInput';
 
 import {
-    addCalendarDays,
+  addCalendarDays,
 } from '../../domain/utils/CalendarUtils';
 
 import {
-    validateCreateProject,
+  validateCreateProject,
 } from '../../domain/services/CreateProjectValidator';
 
-type CreateProjectAction = (
-  input: CreateProjectInput
-) => CreateProjectResult;
+/**
+ * Controla el formulario y la publicación
+ * de proyectos mediante Roble.
+ */
+export function useCreateProjectViewModel() {
 
-export function useCreateProjectViewModel(
-  createProject: CreateProjectAction
-) {
+  const repository = useDI().resolve(
+    TOKENS.CreateProjectRepository
+  );
+
+  const { idUsuario } = useAuth();
+
+  // ESTADOS
+
   const [form, setForm] = useState(emptyProjectInput);
 
-  const [error, setError] =
-    useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const [publishedName, setPublishedName] =
     useState<string | null>(null);
@@ -32,7 +42,12 @@ export function useCreateProjectViewModel(
   const [confirmationOpen, setConfirmationOpen] =
     useState(false);
 
-  // Actualizar un campo del formulario.
+  const [loading, setLoading] = useState(false);
+
+  const publishingRef = useRef(false);
+
+  // ACTUALIZAR CAMPOS
+
   function updateField<K extends keyof CreateProjectInput>(
     key: K,
     value: CreateProjectInput[K]
@@ -45,7 +60,8 @@ export function useCreateProjectViewModel(
     }));
   }
 
-  // Cambiar la fecha de inicio.
+  // CAMBIAR FECHA DE INICIO
+
   function changeStartDate(value: string) {
     setError(null);
 
@@ -62,8 +78,11 @@ export function useCreateProjectViewModel(
     }));
   }
 
-  // Validar el formulario antes de publicar.
+  // VALIDAR ANTES DE PUBLICAR
+
   function requestPublication() {
+    if (publishingRef.current) return;
+
     const validationError = validateCreateProject(form);
 
     if (validationError) {
@@ -71,29 +90,77 @@ export function useCreateProjectViewModel(
       return;
     }
 
-    setConfirmationOpen(true);
-  }
-
-  // Publicar el proyecto.
-  function publishProject() {
-    setConfirmationOpen(false);
-
-    const result = createProject(form);
-
-    if (!result.ok) {
-      setError(result.message);
+    if (idUsuario === null) {
+      setError(
+        'Debes iniciar sesión y tener un perfil para publicar.'
+      );
       return;
     }
 
-    setPublishedName(form.name.trim());
-    setForm(emptyProjectInput());
     setError(null);
+    setConfirmationOpen(true);
   }
 
-  // Exponer los estados y operaciones a la pantalla.
+  // PUBLICAR EN ROBLE
+
+  async function publishProject(): Promise<void> {
+    if (publishingRef.current) return;
+
+    const validationError = validateCreateProject(form);
+
+    if (validationError) {
+      setError(validationError);
+      setConfirmationOpen(false);
+      return;
+    }
+
+    if (idUsuario === null) {
+      setError('No se encontró un usuario autenticado.');
+      setConfirmationOpen(false);
+      return;
+    }
+
+    publishingRef.current = true;
+    setLoading(true);
+    setError(null);
+    setConfirmationOpen(false);
+
+    const nombreProyecto = form.name.trim();
+
+    try {
+      const result = await repository.createProject(
+        form,
+        idUsuario
+      );
+
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+
+      setPublishedName(nombreProyecto);
+      setForm(emptyProjectInput());
+      setError(null);
+
+    } catch (caught) {
+      const message = caught instanceof Error
+        ? caught.message
+        : 'No fue posible publicar el proyecto.';
+
+      setError(message);
+
+    } finally {
+      publishingRef.current = false;
+      setLoading(false);
+    }
+  }
+
+  // ESTADOS Y FUNCIONES DISPONIBLES
+
   return {
     form,
     error,
+    loading,
     publishedName,
     setPublishedName,
     confirmationOpen,

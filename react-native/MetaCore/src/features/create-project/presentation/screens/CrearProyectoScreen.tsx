@@ -3,8 +3,10 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   StyleSheet,
@@ -34,15 +36,11 @@ import {
 } from '@/features/create-project/domain/utils/CalendarUtils';
 
 import {
-  projectCategories,
-  projectRoles,
-  projectSkills,
-  projectTypes,
+  loadProjectOptions,
+  type ProjectOptions,
 } from '@/features/create-project/data/project-options';
 
 import { useCreateProjectViewModel } from '@/features/create-project/presentation/viewmodels/useCreateProjectViewModel';
-
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
 
 import { BackgroundGradients } from '@/theme/theme';
 
@@ -61,11 +59,10 @@ export default function CrearProyectoScreen() {
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
-  const { createProject } = useDemoProjects();
-
   const {
     form,
     error,
+    loading,
     publishedName,
     setPublishedName,
     confirmationOpen,
@@ -74,7 +71,34 @@ export default function CrearProyectoScreen() {
     changeStartDate,
     requestPublication,
     publishProject,
-  } = useCreateProjectViewModel(createProject);
+  } = useCreateProjectViewModel();
+
+  const [options, setOptions] = useState<ProjectOptions | null>(null);
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
+
+  const loadOptions = useCallback(async () => {
+    setOptionsLoading(true);
+    setOptionsError(null);
+
+    try {
+      const result = await loadProjectOptions();
+      setOptions(result);
+    } catch (caught) {
+      setOptions(null);
+      setOptionsError(
+        caught instanceof Error
+          ? caught.message
+          : 'No fue posible cargar las opciones de Roble.'
+      );
+    } finally {
+      setOptionsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOptions();
+  }, [loadOptions]);
 
   return (
     <LinearGradient
@@ -92,9 +116,10 @@ export default function CrearProyectoScreen() {
           <View style={styles.heading}>
             <Pressable
               onPress={() => navigation.navigate('Home')}
+              disabled={loading}
               accessibilityRole="button"
               accessibilityLabel="Volver al inicio"
-              style={styles.chevron}
+              style={[styles.chevron, { opacity: loading ? 0.6 : 1 }]}
             >
               <SymbolView
                 name={{
@@ -159,10 +184,10 @@ export default function CrearProyectoScreen() {
                   { color: theme.textSecondary },
                 ]}
               >
-                {publishedName} fue creado en los datos de
-                demostración de MetaCore. Ahora apareces
-                como líder y puedes revisar el proyecto en
-                Mis proyectos.
+                {publishedName} se guardó correctamente en
+                Roble. Cuando conectemos la pantalla de
+                Mis proyectos a la base de datos, también
+                aparecerá en ese apartado.
               </Text>
 
               <Pressable
@@ -211,10 +236,30 @@ export default function CrearProyectoScreen() {
                   textAlign: 'center',
                 }}
               >
-                El proyecto se guarda temporalmente en
-                este dispositivo. Aún no está conectado
-                a Roble.
+                Tu proyecto ya está registrado en la base
+                de datos.
               </Text>
+            </View>
+          ) : optionsLoading ? (
+            <View style={styles.catalogStatus}>
+              <ActivityIndicator size="large" color={theme.primary} />
+              <Text style={{ color: theme.textSecondary }}>
+                Cargando opciones de Roble...
+              </Text>
+            </View>
+          ) : !options ? (
+            <View style={styles.catalogStatus}>
+              <Text style={{ color: theme.danger, textAlign: 'center' }}>
+                {optionsError ?? 'No se encontraron opciones para crear proyectos.'}
+              </Text>
+              <Pressable
+                onPress={() => { void loadOptions(); }}
+                style={[styles.retryButton, { backgroundColor: theme.primary }]}
+              >
+                <Text style={[styles.primaryText, { color: theme.onPrimary }]}>
+                  Reintentar
+                </Text>
+              </Pressable>
             </View>
           ) : (
             <>
@@ -258,7 +303,7 @@ export default function CrearProyectoScreen() {
                 <SingleSelectDropdown
                   label="Categoría"
                   hint="Selecciona una categoría"
-                  options={projectCategories}
+                  options={options.categories}
                   value={form.category || null}
                   onChange={value =>
                     updateField('category', value)
@@ -321,7 +366,7 @@ export default function CrearProyectoScreen() {
                 />
 
                 <RoleQuantityDropdown
-                  roles={projectRoles}
+                  roles={options.roles}
                   quantities={form.roleQuantities}
                   onChange={value =>
                     updateField('roleQuantities', value)
@@ -331,7 +376,7 @@ export default function CrearProyectoScreen() {
                 <MultiSelectDropdown
                   label="Habilidades necesarias"
                   hint="Selecciona una o más habilidades"
-                  options={projectSkills}
+                  options={options.skills}
                   values={form.skills}
                   onChange={value =>
                     updateField('skills', value)
@@ -353,7 +398,7 @@ export default function CrearProyectoScreen() {
                 <SingleSelectDropdown
                   label="Tipo de proyecto"
                   hint="Selecciona un tipo de proyecto"
-                  options={projectTypes}
+                  options={options.types}
                   value={form.projectType || null}
                   onChange={value =>
                     updateField('projectType', value)
@@ -505,11 +550,13 @@ export default function CrearProyectoScreen() {
 
                 <Pressable
                   onPress={() => navigation.navigate('Home')}
+                  disabled={loading}
                   style={[
                     styles.secondaryButton,
                     {
                       backgroundColor: theme.cardTint,
                       borderColor: theme.border,
+                      opacity: loading ? 0.6 : 1,
                     },
                   ]}
                 >
@@ -525,21 +572,28 @@ export default function CrearProyectoScreen() {
 
                 <Pressable
                   onPress={requestPublication}
+                  disabled={loading}
                   style={[
                     styles.primaryButton,
                     {
                       backgroundColor: theme.primary,
+                      opacity: loading ? 0.7 : 1,
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.primaryText,
-                      { color: theme.onPrimary },
-                    ]}
-                  >
-                    Publicar
-                  </Text>
+                  <View style={styles.loadingContent}>
+                    {loading && (
+                      <ActivityIndicator size="small" color={theme.onPrimary} />
+                    )}
+                    <Text
+                      style={[
+                        styles.primaryText,
+                        { color: theme.onPrimary },
+                      ]}
+                    >
+                      {loading ? 'Publicando...' : 'Publicar'}
+                    </Text>
+                  </View>
                 </Pressable>
 
               </View>
@@ -621,10 +675,12 @@ export default function CrearProyectoScreen() {
 
               <Pressable
                 onPress={publishProject}
+                disabled={loading}
                 style={[
                   styles.primaryButton,
                   {
                     backgroundColor: theme.primary,
+                    opacity: loading ? 0.7 : 1,
                   },
                 ]}
               >
@@ -634,7 +690,7 @@ export default function CrearProyectoScreen() {
                     { color: theme.onPrimary },
                   ]}
                 >
-                  Confirmar
+                  {loading ? 'Publicando...' : 'Confirmar'}
                 </Text>
               </Pressable>
 
@@ -750,6 +806,28 @@ const styles = StyleSheet.create({
   primaryText: {
     fontSize: 14,
     fontWeight: '700',
+  },
+
+  catalogStatus: {
+    minHeight: 220,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 16,
+    padding: 20,
+  },
+
+  retryButton: {
+    minHeight: 46,
+    minWidth: 160,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+  },
+
+  loadingContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 
   secondaryButton: {

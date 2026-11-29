@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useAuth } from '../hooks/useAuth';
 
+/**
+ * Administra el formulario de inicio de sesión.
+ */
 export function useLoginViewModel() {
   const {
     iniciarSesion,
-    cargando,
+    cargando: cargandoSesion,
   } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -15,58 +18,82 @@ export function useLoginViewModel() {
     useState(false);
 
   const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
 
-  function cambiarEmail(value: string) {
+  // Evita ejecutar dos solicitudes simultáneas.
+  const enviandoRef = useRef(false);
+
+  const cargando = cargandoSesion || enviando;
+
+  // Actualizar el correo.
+  function cambiarEmail(value: string): void {
     setEmail(value);
     setError('');
   }
 
-  function cambiarPassword(value: string) {
+  // Actualizar la contraseña.
+  function cambiarPassword(value: string): void {
     setPassword(value);
     setError('');
   }
 
-  function alternarPassword() {
+  // Mostrar u ocultar la contraseña.
+  function alternarPassword(): void {
     setPasswordVisible(value => !value);
   }
 
+  // Validar y enviar las credenciales a Roble.
   async function ingresar(): Promise<void> {
-    if (cargando) return;
+    if (cargandoSesion || enviandoRef.current) {
+      return;
+    }
 
     setError('');
 
     const correo = email.trim();
 
     if (!correo || !password) {
-      setError(
-        'Completa el correo y la contraseña.'
-      );
+      setError('Completa el correo y la contraseña.');
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-      setError(
-        'Ingresa un correo electrónico válido.'
-      );
+    const formatoCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!formatoCorreo.test(correo)) {
+      setError('Ingresa un correo electrónico válido.');
       return;
     }
+
+    enviandoRef.current = true;
+    setEnviando(true);
 
     try {
-      await iniciarSesion({
+      const resultado = await iniciarSesion({
         email: correo,
         password,
       });
 
-      setPassword('');
-      } catch (error) {
-    console.error('Error al iniciar sesión:', error);
+      if (!resultado) {
+        throw new Error('No fue posible iniciar sesión.');
+      }
 
-    setError(
-      error instanceof Error
-        ? error.message
-        : 'No fue posible iniciar sesión.'
-    );
-  }
+      // Eliminar la contraseña del formulario.
+      setPassword('');
+    } catch (caught) {
+      console.error(
+        '[LOGIN] Error al iniciar sesión:',
+        caught
+      );
+
+      setError(
+        caught instanceof Error && caught.message
+          ? caught.message
+          : 'No fue posible iniciar sesión. Inténtalo nuevamente.'
+      );
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
   }
 
   return {

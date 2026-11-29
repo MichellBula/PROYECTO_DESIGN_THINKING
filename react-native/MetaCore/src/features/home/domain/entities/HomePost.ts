@@ -1,10 +1,13 @@
 import type { PostComment } from './PostComment';
 
+// Categorías utilizadas para seleccionar los iconos
 export type PostCategory =
   | 'videojuegos'
   | 'bienestar'
-  | 'educacion';
+  | 'educacion'
+  | 'general';
 
+// Información de una publicación
 export type HomePost = {
   id: string;
   author: string;
@@ -13,6 +16,7 @@ export type HomePost = {
   description: string;
   timeLabel: string;
   category: PostCategory;
+  categoryLabel?: string;
   likes: number;
   likedByMe: boolean;
   comments: PostComment[];

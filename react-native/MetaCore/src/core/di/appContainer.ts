@@ -12,6 +12,15 @@ import { AvanceRepositoryImpl } from '@/features/avance/data/repositories/Avance
 import { ComentarioRemoteDatasource } from '@/features/comentario/data/datasources/ComentarioRemoteDatasource';
 import { ComentarioRepositoryImpl } from '@/features/comentario/data/repositories/ComentarioRepositoryImpl';
 
+// Home
+import { HomeRemoteDataSource } from '@/features/home/data/datasources/HomeRemoteDataSource';
+import { HomeRepositoryImpl } from '@/features/home/data/repositories/HomeRepositoryImpl';
+
+// Buscar
+import { BuscarRemoteDatasource } from '@/features/buscar/data/datasources/BuscarRemoteDatasource';
+import { BuscarRobleReaders } from '@/features/buscar/data/datasources/BuscarRobleReaders';
+import { BuscarRepositoryImpl } from '@/features/buscar/data/repositories/BuscarRepositoryImpl';
+
 // Board
 import { BoardRepositoryImpl } from '@/features/board/data/repositories/BoardRepositoryImpl';
 
@@ -23,16 +32,20 @@ import { ChatRepositoryImpl } from '@/features/collaboration/data/repositories/C
 import { ProjectLocalDataSource } from '@/features/projects/data/datasources/ProjectLocalDataSource';
 import { ProjectRepositoryImpl } from '@/features/projects/data/repositories/ProjectRepositoryImpl';
 
-// Profile
-import { PerfilRemoteDataSource } from '@/features/profile/data/datasources/PerfilRemoteDataSource';
-import { UsuarioStatsRemoteDataSource } from '@/features/profile/data/datasources/UsuarioStatsRemoteDataSource';
-import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
-import { UsuarioStatsRepositoryImpl } from '@/features/profile/data/repositories/UsuarioStatsRepositoryImpl';
-import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
-
 // Solicitudes
 import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
 import { SolicitudRepositoryImpl } from '@/features/projects/data/repositories/SolicitudRepositoryImpl';
+
+// Crear proyecto
+import { CreateProjectRemoteDataSource } from '@/features/create-project/data/datasources/CreateProjectRemoteDataSource';
+import { CreateProjectRepositoryImpl } from '@/features/create-project/data/repositories/CreateProjectRepositoryImpl';
+
+// Profile
+import { PerfilRemoteDataSource } from '@/features/profile/data/datasources/PerfilRemoteDataSource';
+import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
+import { UsuarioStatsRemoteDataSource } from '@/features/profile/data/datasources/UsuarioStatsRemoteDataSource';
+import { UsuarioStatsRepositoryImpl } from '@/features/profile/data/repositories/UsuarioStatsRepositoryImpl';
+import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
 
 // Eventos
 import { EventoRemoteDataSource } from '@/features/evento/data/datasources/EventoRemoteDataSource';
@@ -43,27 +56,7 @@ import { TOKENS } from './tokens';
 
 export const appContainer = new Container();
 
-// Solicitudes
-
-const solicitudDataSource =
-  new SolicitudRemoteDataSource(RobleClient.instance);
-
-appContainer.register(
-  TOKENS.SolicitudRepository,
-  new SolicitudRepositoryImpl(solicitudDataSource)
-);
-
-// Perfil
-
-const perfilDataSource =
-  new PerfilRemoteDataSource(RobleClient.instance);
-
-appContainer.register(
-  TOKENS.PerfilRepository,
-  new PerfilRepositoryImpl(perfilDataSource)
-);
-
-// Autenticación
+// AUTENTICACIÓN
 
 const authDataSource =
   new AuthRemoteDataSourceImpl(RobleClient.instance);
@@ -73,7 +66,7 @@ appContainer.register(
   new AuthRepositoryImpl(authDataSource)
 );
 
-// Avances
+// AVANCES
 
 const avanceDataSource =
   new AvanceRemoteDatasource(RobleClient.instance);
@@ -83,7 +76,7 @@ appContainer.register(
   new AvanceRepositoryImpl(avanceDataSource)
 );
 
-// Comentarios
+// COMENTARIOS
 
 const comentarioDataSource =
   new ComentarioRemoteDatasource(RobleClient.instance);
@@ -93,34 +86,93 @@ appContainer.register(
   new ComentarioRepositoryImpl(comentarioDataSource)
 );
 
-// Tablero
+// HOME
+
+const homeDataSource =
+  new HomeRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.HomeRepository,
+  new HomeRepositoryImpl(
+    homeDataSource,
+    appContainer.resolve(TOKENS.ComentarioRepository)
+  )
+);
+
+// BUSCAR
+
+const buscarReaders =
+  new BuscarRobleReaders(RobleClient.instance);
+
+const buscarDataSource = new BuscarRemoteDatasource(
+  RobleClient.instance,
+  buscarReaders,
+  buscarReaders,
+  buscarReaders,
+  buscarReaders
+);
+
+appContainer.register(
+  TOKENS.BuscarRepository,
+  new BuscarRepositoryImpl(buscarDataSource)
+);
+
+// TABLERO
 
 appContainer.register(
   TOKENS.BoardRepository,
   new BoardRepositoryImpl()
 );
 
-// Chats
+// CHATS
 
-const chatDataSource =
-  new ChatLocalDataSource();
+const chatDataSource = new ChatLocalDataSource();
 
 appContainer.register(
   TOKENS.ChatRepository,
   new ChatRepositoryImpl(chatDataSource)
 );
 
-// Proyectos
+// PROYECTOS
 
-const projectDataSource =
-  new ProjectLocalDataSource();
+const projectDataSource = new ProjectLocalDataSource();
 
 appContainer.register(
   TOKENS.ProjectRepository,
   new ProjectRepositoryImpl(projectDataSource)
 );
 
-// Estadísticas del usuario
+// CREAR PROYECTO
+
+const createProjectDataSource =
+  new CreateProjectRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.CreateProjectRepository,
+  new CreateProjectRepositoryImpl(createProjectDataSource)
+);
+
+// SOLICITUDES
+
+const solicitudDataSource =
+  new SolicitudRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.SolicitudRepository,
+  new SolicitudRepositoryImpl(solicitudDataSource)
+);
+
+// PERFIL
+
+const perfilDataSource =
+  new PerfilRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.PerfilRepository,
+  new PerfilRepositoryImpl(perfilDataSource)
+);
+
+// ESTADÍSTICAS DEL USUARIO
 
 const usuarioStatsDataSource =
   new UsuarioStatsRemoteDataSource(RobleClient.instance);
@@ -137,7 +189,7 @@ appContainer.register(
   )
 );
 
-// Eventos
+// EVENTOS
 
 const eventoDataSource =
   new EventoRemoteDataSource(RobleClient.instance);
@@ -147,7 +199,7 @@ appContainer.register(
   new EventoRepositoryImpl(eventoDataSource)
 );
 
-// Repositorios
+// REPOSITORIOS DISPONIBLES
 
 export const authRepository =
   appContainer.resolve(TOKENS.AuthRepository);
@@ -158,6 +210,12 @@ export const avanceRepository =
 export const comentarioRepository =
   appContainer.resolve(TOKENS.ComentarioRepository);
 
+export const homeRepository =
+  appContainer.resolve(TOKENS.HomeRepository);
+
+export const buscarRepository =
+  appContainer.resolve(TOKENS.BuscarRepository);
+
 export const boardRepository =
   appContainer.resolve(TOKENS.BoardRepository);
 
@@ -167,13 +225,22 @@ export const chatRepository =
 export const projectRepository =
   appContainer.resolve(TOKENS.ProjectRepository);
 
+export const createProjectRepository =
+  appContainer.resolve(TOKENS.CreateProjectRepository);
+
+export const solicitudRepository =
+  appContainer.resolve(TOKENS.SolicitudRepository);
+
+export const perfilRepository =
+  appContainer.resolve(TOKENS.PerfilRepository);
+
 export const usuarioStatsRepository =
   appContainer.resolve(TOKENS.UsuarioStatsRepository);
 
 export const eventoRepository =
   appContainer.resolve(TOKENS.EventoRepository);
 
-// Servicios
+// SERVICIOS
 
 export const usuarioStatsService =
   appContainer.resolve(TOKENS.UsuarioStatsService);
