@@ -28,10 +28,32 @@ import { UsuarioStatsRemoteDataSource } from '@/features/profile/data/datasource
 import { UsuarioStatsRepositoryImpl } from '@/features/profile/data/repositories/UsuarioStatsRepositoryImpl';
 import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
 
+import { PerfilRemoteDataSource } from '@/features/profile/data/datasources/PerfilRemoteDataSource';
+import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
 import { Container } from './container';
 import { TOKENS } from './tokens';
 
+import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
+import { SolicitudRepositoryImpl } from '@/features/projects/data/repositories/SolicitudRepositoryImpl';
 export const appContainer = new Container();
+
+
+const solicitudDataSource =
+  new SolicitudRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.SolicitudRepository,
+  new SolicitudRepositoryImpl(solicitudDataSource)
+);
+
+const perfilDataSource =
+  new PerfilRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.PerfilRepository,
+  new PerfilRepositoryImpl(perfilDataSource)
+);
+
 
 // ======================================================
 // AUTENTICACIÓN

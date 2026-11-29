@@ -7,4 +7,6 @@ export const TOKENS = {
   ProjectRepository: 'ProjectRepository',
   UsuarioStatsRepository: 'UsuarioStatsRepository',
   UsuarioStatsService: 'UsuarioStatsService',
+  PerfilRepository: 'PerfilRepository',
+  SolicitudRepository: 'SolicitudRepository',
 } as const;
