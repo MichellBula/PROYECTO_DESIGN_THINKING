@@ -54,4 +54,23 @@ export type RootStackParamList = {
     idProyecto: number;
     nombreProyecto: string;
   };
+
+  AvancesProyecto: {
+    idProyecto: number;
+  };
+
+  EtapaDetalle: {
+    idProyecto: number;
+    idEtapa: number;
+  };
+
+  CrearAvance: {
+    idProyecto: number;
+    idEtapa: number;
+  };
+
+  AvanceExitoso: {
+    idProyecto: number;
+    idEtapa: number;
+  };
 };

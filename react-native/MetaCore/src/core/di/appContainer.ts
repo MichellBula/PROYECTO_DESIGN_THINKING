@@ -32,6 +32,10 @@ import { ChatRepositoryImpl } from '@/features/collaboration/data/repositories/C
 import { ProjectLocalDataSource } from '@/features/projects/data/datasources/ProjectLocalDataSource';
 import { ProjectRepositoryImpl } from '@/features/projects/data/repositories/ProjectRepositoryImpl';
 
+// Mis proyectos
+import { MisProyectosRemoteDataSource } from '@/features/projects/data/datasources/MisProyectosRemoteDataSource';
+import { MisProyectosRepositoryImpl } from '@/features/projects/data/repositories/MisProyectosRepositoryImpl';
+
 // Solicitudes
 import { SolicitudCreateRemoteDataSource } from '@/features/projects/data/datasources/SolicitudCreateRemoteDataSource';
 import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
@@ -51,6 +55,10 @@ import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioS
 // Eventos
 import { EventoRemoteDataSource } from '@/features/evento/data/datasources/EventoRemoteDataSource';
 import { EventoRepositoryImpl } from '@/features/evento/data/repositories/EventoRepositoryImpl';
+
+// Etapas
+import { EtapaRemoteDataSource } from '@/features/etapa/data/datasources/EtapaRemoteDataSource';
+import { EtapaRepositoryImpl } from '@/features/etapa/data/repositories/EtapaRepositoryImpl';
 
 import { Container } from './container';
 import { TOKENS } from './tokens';
@@ -144,6 +152,16 @@ appContainer.register(
   new ProjectRepositoryImpl(projectDataSource)
 );
 
+// MIS PROYECTOS
+
+const misProyectosDataSource =
+  new MisProyectosRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.MisProyectosRepository,
+  new MisProyectosRepositoryImpl(misProyectosDataSource)
+);
+
 // CREAR PROYECTO
 
 const createProjectDataSource =
@@ -180,7 +198,7 @@ appContainer.register(
   new PerfilRepositoryImpl(perfilDataSource)
 );
 
-// ESTADÍSTICAS DEL USUARIO
+// ESTADÍSTICAS
 
 const usuarioStatsDataSource =
   new UsuarioStatsRemoteDataSource(RobleClient.instance);
@@ -205,6 +223,16 @@ const eventoDataSource =
 appContainer.register(
   TOKENS.EventoRepository,
   new EventoRepositoryImpl(eventoDataSource)
+);
+
+// ETAPAS
+
+const etapaDataSource =
+  new EtapaRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.EtapaRepository,
+  new EtapaRepositoryImpl(etapaDataSource)
 );
 
 // REPOSITORIOS DISPONIBLES
@@ -247,6 +275,12 @@ export const usuarioStatsRepository =
 
 export const eventoRepository =
   appContainer.resolve(TOKENS.EventoRepository);
+
+export const etapaRepository =
+  appContainer.resolve(TOKENS.EtapaRepository);
+
+export const misProyectosRepository =
+  appContainer.resolve(TOKENS.MisProyectosRepository);
 
 // SERVICIOS
 

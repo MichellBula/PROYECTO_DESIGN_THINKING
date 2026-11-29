@@ -29,9 +29,7 @@ import {
   useThemeSettings,
 } from '@/theme/useTheme';
 
-import type {
-  RouteProp,
-} from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 
 import {
   useNavigation,
@@ -43,24 +41,17 @@ import type {
 } from '@react-navigation/native-stack';
 
 import { LinearGradient } from 'expo-linear-gradient';
-
 import { SymbolView } from 'expo-symbols';
 
 import { useState } from 'react';
 
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-
-type Panel =
-  | 'participantes'
-  | 'avances'
-  | null;
 
 export default function MiProyectoDetalleScreen() {
   const navigation =
@@ -89,10 +80,17 @@ export default function MiProyectoDetalleScreen() {
     Number(id)
   );
 
-  const [panel, setPanel] =
-    useState<Panel>(null);
+  const [mostrarParticipantes, setMostrarParticipantes] =
+    useState(false);
+
+  const [mensajeChats, setMensajeChats] =
+    useState(false);
 
   const proyecto = vm.proyecto;
+
+  // ======================================================
+  // NAVEGACIÓN
+  // ======================================================
 
   function volver() {
     if (navigation.canGoBack()) {
@@ -104,16 +102,6 @@ export default function MiProyectoDetalleScreen() {
     }
   }
 
-  function choosePanel(
-    siguiente: Exclude<Panel, null>
-  ) {
-    setPanel(actual =>
-      actual === siguiente
-        ? null
-        : siguiente
-    );
-  }
-
   function abrirEventos() {
     if (!proyecto) return;
 
@@ -123,9 +111,16 @@ export default function MiProyectoDetalleScreen() {
     });
   }
 
+  function abrirAvances() {
+    if (!proyecto) return;
+
+    navigation.push('AvancesProyecto', {
+      idProyecto: proyecto.idProyecto,
+    });
+  }
+
   return (
     <View style={{ flex: 1 }}>
-
       <LinearGradient
         colors={
           BackgroundGradients[
@@ -145,6 +140,8 @@ export default function MiProyectoDetalleScreen() {
               onBack={volver}
             />
 
+            {/* ESTADO DE CARGA */}
+
             {vm.cargando ? (
               <ProjectPanel>
                 <ActivityIndicator
@@ -163,11 +160,12 @@ export default function MiProyectoDetalleScreen() {
               </ProjectPanel>
 
             ) : vm.error || !proyecto ? (
+
+              /* MENSAJE DE ERROR */
+
               <ProjectPanel>
                 <Text
-                  style={{
-                    color: theme.danger,
-                  }}
+                  style={{ color: theme.danger }}
                 >
                   {vm.error || 'Proyecto no disponible.'}
                 </Text>
@@ -180,12 +178,10 @@ export default function MiProyectoDetalleScreen() {
 
             ) : (
               <>
-
                 {/* INFORMACIÓN PRINCIPAL */}
 
                 <ProjectPanel>
                   <View style={styles.identity}>
-
                     <View
                       style={[
                         styles.projectIcon,
@@ -219,9 +215,7 @@ export default function MiProyectoDetalleScreen() {
                       <Text
                         style={[
                           styles.secondary,
-                          {
-                            color: theme.textSecondary,
-                          },
+                          { color: theme.textSecondary },
                         ]}
                       >
                         {proyecto.categoria}
@@ -312,7 +306,7 @@ export default function MiProyectoDetalleScreen() {
                   </Text>
                 </ProjectPanel>
 
-                {/* OBJETIVO */}
+                {/* OBJETIVO GENERAL */}
 
                 {!!proyecto.objetivo && (
                   <ProjectPanel>
@@ -355,9 +349,7 @@ export default function MiProyectoDetalleScreen() {
                           key={indice}
                           style={[
                             styles.body,
-                            {
-                              color: theme.textSecondary,
-                            },
+                            { color: theme.textSecondary },
                           ]}
                         >
                           • {requisito}
@@ -375,7 +367,7 @@ export default function MiProyectoDetalleScreen() {
                   )}
                 </ProjectPanel>
 
-                {/* CONVOCATORIA */}
+                {/* FECHA DE CIERRE */}
 
                 <View
                   style={[
@@ -383,7 +375,6 @@ export default function MiProyectoDetalleScreen() {
                     {
                       backgroundColor:
                         theme.backgroundSelected,
-
                       borderColor: theme.border,
                     },
                   ]}
@@ -428,7 +419,9 @@ export default function MiProyectoDetalleScreen() {
                     label="Lista de participantes"
                     secondary
                     onPress={() =>
-                      choosePanel('participantes')
+                      setMostrarParticipantes(
+                        valor => !valor
+                      )
                     }
                   />
 
@@ -441,15 +434,13 @@ export default function MiProyectoDetalleScreen() {
                   <ChatButton
                     label="Avances"
                     secondary
-                    onPress={() =>
-                      choosePanel('avances')
-                    }
+                    onPress={abrirAvances}
                   />
                 </ProjectPanel>
 
-                {/* PARTICIPANTES */}
+                {/* LISTA DE PARTICIPANTES */}
 
-                {panel === 'participantes' && (
+                {mostrarParticipantes && (
                   <ProjectPanel>
                     <Text
                       style={[
@@ -496,68 +487,35 @@ export default function MiProyectoDetalleScreen() {
                   </ProjectPanel>
                 )}
 
-                {/* AVANCES */}
+                {/* MENSAJE TEMPORAL DE CHATS */}
 
-                {panel === 'avances' && (
+                {mensajeChats && (
                   <ProjectPanel>
-                    <Text
-                      style={[
-                        styles.heading,
-                        { color: theme.text },
-                      ]}
-                    >
-                      Avances del proyecto
-                    </Text>
-
                     <Text
                       style={{
                         color: theme.textSecondary,
+                        lineHeight: 22,
                       }}
                     >
-                      {proyecto.progreso === null
-                        ? 'Pendiente de conectar los avances.'
-                        : `Progreso: ${proyecto.progreso}%`}
+                      Pendiente de conectar los chats
+                      con los proyectos reales.
                     </Text>
-
-                    <View
-                      style={[
-                        styles.track,
-                        {
-                          backgroundColor:
-                            theme.backgroundSelected,
-                        },
-                      ]}
-                    >
-                      <View
-                        style={{
-                          width: `${proyecto.progreso ?? 0}%`,
-                          height: '100%',
-                          backgroundColor: theme.primary,
-                          borderRadius: 8,
-                        }}
-                      />
-                    </View>
                   </ProjectPanel>
                 )}
-
               </>
             )}
-
           </View>
         </AppScrollView>
       </LinearGradient>
 
-      {/* BOTÓN DE CHATS */}
+      {/* BOTÓN FLOTANTE DE CHATS */}
 
       {!vm.cargando && !vm.error && proyecto && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Abrir chats del proyecto"
           onPress={() =>
-            Alert.alert(
-              'Chats',
-              'Pendiente de conectar los chats con los proyectos reales.'
-            )
+            setMensajeChats(valor => !valor)
           }
           style={[
             styles.fab,
@@ -590,6 +548,10 @@ export default function MiProyectoDetalleScreen() {
     </View>
   );
 }
+
+// ======================================================
+// ESTILOS
+// ======================================================
 
 const styles = StyleSheet.create({
   scroll: {
@@ -663,13 +625,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
-  },
-
-  track: {
-    width: '100%',
-    height: 9,
-    borderRadius: 8,
-    overflow: 'hidden',
   },
 
   fab: {
