@@ -1,13 +1,3 @@
-/**
- * Identificadores de las dependencias de MetaCore.
- *
- * Cada identificador permite registrar y recuperar
- * un repositorio o servicio desde el contenedor DI.
- *
- * DI significa Dependency Injection
- * (Inyección de Dependencias).
- */
-
 export const TOKENS = {
 
   AuthRepository: 'AuthRepository',
@@ -18,11 +8,17 @@ export const TOKENS = {
 
   HomeRepository: 'HomeRepository',
 
+  BuscarRepository: 'BuscarRepository',
+
   BoardRepository: 'BoardRepository',
 
   ChatRepository: 'ChatRepository',
 
   ProjectRepository: 'ProjectRepository',
+
+  SolicitudRepository: 'SolicitudRepository',
+
+  PerfilRepository: 'PerfilRepository',
 
   UsuarioStatsRepository: 'UsuarioStatsRepository',
 

@@ -12,13 +12,16 @@ import type { ChatRepository } from '@/features/collaboration/domain/repositorie
 
 import type { ProjectRepository } from '@/features/projects/domain/repositories/ProjectRepository';
 
+import type { SolicitudRepository } from '@/features/projects/domain/repositories/SolicitudRepository';
+
+import type { PerfilRepository } from '@/features/profile/domain/repositories/PerfilRepository';
+
 import type { UsuarioStatsRepository } from '@/features/profile/domain/repositories/UsuarioStatsRepository';
 
 import type { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
 
 import { TOKENS } from './tokens';
 
-// Tipos de dependencias que puede administrar el contenedor
 type Dependencies = {
   [TOKENS.AuthRepository]: AuthRepository;
   [TOKENS.AvanceRepository]: AvanceRepository;
@@ -27,14 +30,16 @@ type Dependencies = {
   [TOKENS.BoardRepository]: BoardRepository;
   [TOKENS.ChatRepository]: ChatRepository;
   [TOKENS.ProjectRepository]: ProjectRepository;
+  [TOKENS.SolicitudRepository]: SolicitudRepository;
+  [TOKENS.PerfilRepository]: PerfilRepository;
   [TOKENS.UsuarioStatsRepository]: UsuarioStatsRepository;
   [TOKENS.UsuarioStatsService]: UsuarioStatsService;
 };
 
 export class Container {
+
   private dependencies: Partial<Dependencies> = {};
 
-  // Registrar una dependencia
   register<K extends keyof Dependencies>(
     token: K,
     dependency: Dependencies[K]
@@ -42,10 +47,10 @@ export class Container {
     this.dependencies[token] = dependency;
   }
 
-  // Recuperar una dependencia registrada
   resolve<K extends keyof Dependencies>(
     token: K
   ): Dependencies[K] {
+
     const dependency = this.dependencies[token];
 
     if (dependency === undefined) {

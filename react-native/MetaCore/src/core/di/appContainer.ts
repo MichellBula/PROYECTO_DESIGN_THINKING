@@ -27,7 +27,14 @@ import { ChatRepositoryImpl } from '@/features/collaboration/data/repositories/C
 import { ProjectLocalDataSource } from '@/features/projects/data/datasources/ProjectLocalDataSource';
 import { ProjectRepositoryImpl } from '@/features/projects/data/repositories/ProjectRepositoryImpl';
 
+// Solicitudes
+import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
+import { SolicitudRepositoryImpl } from '@/features/projects/data/repositories/SolicitudRepositoryImpl';
+
 // Profile
+import { PerfilRemoteDataSource } from '@/features/profile/data/datasources/PerfilRemoteDataSource';
+import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
+
 import { UsuarioStatsRemoteDataSource } from '@/features/profile/data/datasources/UsuarioStatsRemoteDataSource';
 import { UsuarioStatsRepositoryImpl } from '@/features/profile/data/repositories/UsuarioStatsRepositoryImpl';
 import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
@@ -89,8 +96,7 @@ appContainer.register(
 
 // CHATS
 
-const chatDataSource =
-  new ChatLocalDataSource();
+const chatDataSource = new ChatLocalDataSource();
 
 appContainer.register(
   TOKENS.ChatRepository,
@@ -99,12 +105,31 @@ appContainer.register(
 
 // PROYECTOS
 
-const projectDataSource =
-  new ProjectLocalDataSource();
+const projectDataSource = new ProjectLocalDataSource();
 
 appContainer.register(
   TOKENS.ProjectRepository,
   new ProjectRepositoryImpl(projectDataSource)
+);
+
+// SOLICITUDES
+
+const solicitudDataSource =
+  new SolicitudRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.SolicitudRepository,
+  new SolicitudRepositoryImpl(solicitudDataSource)
+);
+
+// PERFIL
+
+const perfilDataSource =
+  new PerfilRemoteDataSource(RobleClient.instance);
+
+appContainer.register(
+  TOKENS.PerfilRepository,
+  new PerfilRepositoryImpl(perfilDataSource)
 );
 
 // ESTADÍSTICAS DEL USUARIO
@@ -146,6 +171,12 @@ export const chatRepository =
 
 export const projectRepository =
   appContainer.resolve(TOKENS.ProjectRepository);
+
+export const solicitudRepository =
+  appContainer.resolve(TOKENS.SolicitudRepository);
+
+export const perfilRepository =
+  appContainer.resolve(TOKENS.PerfilRepository);
 
 export const usuarioStatsRepository =
   appContainer.resolve(TOKENS.UsuarioStatsRepository);

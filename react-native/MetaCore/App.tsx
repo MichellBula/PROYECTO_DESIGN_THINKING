@@ -1,28 +1,29 @@
 import '@/global.css';
-
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
-    DarkTheme,
-    DefaultTheme,
-    NavigationContainer,
-    StackActions,
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+  StackActions,
 } from '@react-navigation/native';
 
 import * as SplashScreen from 'expo-splash-screen';
 
+import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
+import LoginScreen from '@/features/auth/presentation/screens/LoginScreen';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
-
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AnimatedSplashOverlay } from '@/core/components/animated-icon';
 import { AppHeader } from '@/core/components/navigation/app-header';
 import { BottomNavigation } from '@/core/components/navigation/bottom-navigation';
+import { SesionProvider } from '@/features/auth/presentation/context/SesionContext';
 
 import {
-    MetaCoreThemeProvider,
-    useAppThemeContext,
+  MetaCoreThemeProvider,
+  useAppThemeContext,
 } from '@/theme/ThemeContext';
 
 import { DemoProjectsProvider } from '@/features/projects/presentation/context/ProjectsContext';
@@ -111,8 +112,34 @@ function AppContent() {
   );
 }
 
+
+function AppSession() {
+  const { estaAutenticado } = useAuth();
+
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+
+  if (!estaAutenticado) {
+    return <LoginScreen />;
+  }
+
+  return <AppContent />;
+}
+
+
+
+
 function AppProviders() {
   const container = useDI();
+
+  const authRepository = container.resolve(
+    TOKENS.AuthRepository
+  );
+
+  const perfilRepository = container.resolve(
+    TOKENS.PerfilRepository
+  );
 
   const projectRepository = container.resolve(
     TOKENS.ProjectRepository
@@ -127,14 +154,23 @@ function AppProviders() {
   );
 
   return (
-    <DemoProjectsProvider repository={projectRepository}>
-      <CollaborationProvider
-        chatRepository={chatRepository}
-        boardRepository={boardRepository}
-      >
-        <AppContent />
-      </CollaborationProvider>
-    </DemoProjectsProvider>
+    <SesionProvider
+      authRepository={authRepository}
+      buscarPerfilUsuario={idAutenticador =>
+        perfilRepository.obtenerPorAutenticador(
+          idAutenticador
+        )
+      }
+    >
+      <DemoProjectsProvider repository={projectRepository}>
+        <CollaborationProvider
+          chatRepository={chatRepository}
+          boardRepository={boardRepository}
+        >
+          <AppSession />
+        </CollaborationProvider>
+      </DemoProjectsProvider>
+    </SesionProvider>
   );
 }
 

@@ -1,10 +1,10 @@
 
+import type { Perfil } from '@/features/profile/domain/entities/Perfil';
 import {
-    createContext,
-    useState,
-    type ReactNode,
+  createContext,
+  useState,
+  type ReactNode,
 } from "react";
-
 import type { AuthUser } from "../../domain/entities/AuthUser";
 import type { AuthRepository } from "../../domain/repositories/AuthRepository";
 
@@ -23,9 +23,7 @@ type DatosRegistro = Credenciales & {
 
 // Contrato mínimo del perfil de la feature usuario.
 // Lo sustituiremos por la entidad Usuario cuando la migremos.
-export interface PerfilUsuario {
-  idUsuario: number;
-}
+export type PerfilUsuario = Perfil;
 
 type BuscarPerfilUsuario = (
   userId: string
