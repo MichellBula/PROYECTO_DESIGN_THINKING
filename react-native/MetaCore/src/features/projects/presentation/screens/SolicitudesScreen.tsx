@@ -53,8 +53,14 @@ export default function SolicitudesScreen() {
     solicitudes,
     cargando,
     error,
+    errorRespuesta,
+    mensaje,
+    procesandoId,
     refrescar,
+    responderSolicitud,
   } = useSolicitudesViewModel();
+
+  const procesando = procesandoId !== null;
 
   return (
     <LinearGradient
@@ -103,7 +109,9 @@ export default function SolicitudesScreen() {
                 accessibilityRole="button"
                 accessibilityState={{
                   selected: tab === value,
+                  disabled: procesando,
                 }}
+                disabled={procesando}
                 onPress={() => setTab(value)}
                 style={[
                   styles.tab,
@@ -117,14 +125,15 @@ export default function SolicitudesScreen() {
               >
 
                 <Text
-                  style={{
-                    color:
-                      tab === value
-                        ? theme.onPrimary
-                        : theme.textSecondary,
-
-                    fontSize: 12,
-                  }}
+                  style={[
+                    styles.tabText,
+                    {
+                      color:
+                        tab === value
+                          ? theme.onPrimary
+                          : theme.textSecondary,
+                    },
+                  ]}
                 >
                   Solicitudes {value}
                 </Text>
@@ -135,6 +144,46 @@ export default function SolicitudesScreen() {
           )}
 
         </View>
+
+        {/* MENSAJE DE RESPUESTA EXITOSA */}
+
+        {!!mensaje && (
+
+          <ProjectPanel>
+
+            <Text
+              accessibilityRole="alert"
+              style={[
+                styles.message,
+                { color: theme.primary },
+              ]}
+            >
+              {mensaje}
+            </Text>
+
+          </ProjectPanel>
+
+        )}
+
+        {/* ERROR AL RESPONDER SOLICITUD */}
+
+        {!!errorRespuesta && (
+
+          <ProjectPanel>
+
+            <Text
+              accessibilityRole="alert"
+              style={[
+                styles.message,
+                { color: theme.danger },
+              ]}
+            >
+              {errorRespuesta}
+            </Text>
+
+          </ProjectPanel>
+
+        )}
 
         {/* ESTADO DE CARGA */}
 
@@ -168,38 +217,40 @@ export default function SolicitudesScreen() {
           <ProjectPanel>
 
             <Text
-              style={{
-                color: theme.danger,
-                fontWeight: '600',
-              }}
+              style={[
+                styles.message,
+                { color: theme.danger },
+              ]}
             >
               No fue posible cargar las solicitudes.
             </Text>
 
             <Text
-              style={{
-                color: theme.textSecondary,
-                lineHeight: 20,
-              }}
+              style={[
+                styles.description,
+                { color: theme.textSecondary },
+              ]}
             >
               {error}
             </Text>
 
             <Pressable
               onPress={refrescar}
+              disabled={procesando}
               style={[
                 styles.retryButton,
                 {
                   backgroundColor: theme.primary,
+                  opacity: procesando ? 0.5 : 1,
                 },
               ]}
             >
 
               <Text
-                style={{
-                  color: theme.onPrimary,
-                  fontWeight: '600',
-                }}
+                style={[
+                  styles.buttonText,
+                  { color: theme.onPrimary },
+                ]}
               >
                 Volver a intentar
               </Text>
@@ -215,19 +266,19 @@ export default function SolicitudesScreen() {
           <ProjectPanel>
 
             <Text
-              style={{
-                color: theme.text,
-                fontWeight: '600',
-              }}
+              style={[
+                styles.message,
+                { color: theme.text },
+              ]}
             >
               No tienes solicitudes {tab}.
             </Text>
 
             <Text
-              style={{
-                color: theme.textSecondary,
-                lineHeight: 20,
-              }}
+              style={[
+                styles.description,
+                { color: theme.textSecondary },
+              ]}
             >
               {tab === 'enviadas'
                 ? 'Las solicitudes que envíes aparecerán aquí.'
@@ -247,11 +298,10 @@ export default function SolicitudesScreen() {
               {/* NOMBRE DEL PROYECTO */}
 
               <Text
-                style={{
-                  color: theme.text,
-                  fontSize: 17,
-                  fontWeight: '700',
-                }}
+                style={[
+                  styles.projectName,
+                  { color: theme.text },
+                ]}
               >
                 {solicitud.nombreProyecto}
               </Text>
@@ -259,10 +309,10 @@ export default function SolicitudesScreen() {
               {/* LÍDER O SOLICITANTE */}
 
               <Text
-                style={{
-                  color: theme.textSecondary,
-                  fontSize: 12,
-                }}
+                style={[
+                  styles.userInfo,
+                  { color: theme.textSecondary },
+                ]}
               >
                 {tab === 'enviadas'
                   ? `Líder: ${solicitud.nombreLider}`
@@ -272,10 +322,10 @@ export default function SolicitudesScreen() {
               {/* ROL SOLICITADO */}
 
               <Text
-                style={{
-                  color: theme.textSecondary,
-                  fontSize: 13,
-                }}
+                style={[
+                  styles.roleInfo,
+                  { color: theme.textSecondary },
+                ]}
               >
                 Rol deseado: {solicitud.nombreRol}
               </Text>
@@ -297,10 +347,10 @@ export default function SolicitudesScreen() {
               {!!solicitud.fechaEnviada && (
 
                 <Text
-                  style={{
-                    color: theme.textSecondary,
-                    fontSize: 11,
-                  }}
+                  style={[
+                    styles.date,
+                    { color: theme.textSecondary },
+                  ]}
                 >
                   Fecha de envío:{' '}
                   {solicitud.fechaEnviada.slice(0, 10)}
@@ -313,10 +363,10 @@ export default function SolicitudesScreen() {
               {!!solicitud.fechaRespuesta && (
 
                 <Text
-                  style={{
-                    color: theme.textSecondary,
-                    fontSize: 11,
-                  }}
+                  style={[
+                    styles.date,
+                    { color: theme.textSecondary },
+                  ]}
                 >
                   Fecha de respuesta:{' '}
                   {solicitud.fechaRespuesta.slice(0, 10)}
@@ -324,42 +374,58 @@ export default function SolicitudesScreen() {
 
               )}
 
-              {/* COMENTARIO DEL SOLICITANTE */}
+              {/* SOLICITUDES RECIBIDAS */}
 
               {tab === 'recibidas' && (
 
                 <>
 
+                  {/* COMENTARIO */}
+
                   <Text
-                    style={{
-                      color: theme.textSecondary,
-                      lineHeight: 20,
-                    }}
+                    style={[
+                      styles.description,
+                      { color: theme.textSecondary },
+                    ]}
                   >
                     {solicitud.comentario ||
                       'El usuario no agregó un comentario.'}
                   </Text>
 
-                  {/* ACCIONES PENDIENTES DE CONEXIÓN */}
+                  {/* RESPONDER SOLICITUD */}
 
                   {solicitud.estado === 'pendiente' && (
 
                     <View style={styles.actions}>
 
+                      {/* BOTÓN RECHAZAR */}
+
                       <Pressable
-                        disabled
+                        onPress={() =>
+                          responderSolicitud(
+                            solicitud.robleId,
+                            'rechazado'
+                          )
+                        }
+                        disabled={procesando}
                         accessibilityRole="button"
                         accessibilityState={{
-                          disabled: true,
+                          disabled: procesando,
+                          busy:
+                            procesandoId ===
+                            solicitud.robleId,
                         }}
                         style={[
                           styles.action,
                           {
                             borderColor: theme.border,
-                            opacity: 0.5,
+                            opacity: procesando
+                              ? 0.5
+                              : 1,
                           },
                         ]}
                       >
+
                         <Text
                           style={{
                             color: theme.danger,
@@ -367,13 +433,25 @@ export default function SolicitudesScreen() {
                         >
                           Rechazar
                         </Text>
+
                       </Pressable>
 
+                      {/* BOTÓN ACEPTAR */}
+
                       <Pressable
-                        disabled
+                        onPress={() =>
+                          responderSolicitud(
+                            solicitud.robleId,
+                            'aceptado'
+                          )
+                        }
+                        disabled={procesando}
                         accessibilityRole="button"
                         accessibilityState={{
-                          disabled: true,
+                          disabled: procesando,
+                          busy:
+                            procesandoId ===
+                            solicitud.robleId,
                         }}
                         style={[
                           styles.action,
@@ -381,10 +459,13 @@ export default function SolicitudesScreen() {
                             backgroundColor:
                               theme.primary,
 
-                            opacity: 0.5,
+                            opacity: procesando
+                              ? 0.5
+                              : 1,
                           },
                         ]}
                       >
+
                         <Text
                           style={{
                             color: theme.onPrimary,
@@ -392,7 +473,32 @@ export default function SolicitudesScreen() {
                         >
                           Aceptar
                         </Text>
+
                       </Pressable>
+
+                    </View>
+
+                  )}
+
+                  {/* INDICADOR DE PROCESAMIENTO */}
+
+                  {procesandoId === solicitud.robleId && (
+
+                    <View style={styles.processing}>
+
+                      <ActivityIndicator
+                        size="small"
+                        color={theme.primary}
+                      />
+
+                      <Text
+                        style={[
+                          styles.userInfo,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Procesando solicitud...
+                      </Text>
 
                     </View>
 
@@ -414,20 +520,23 @@ export default function SolicitudesScreen() {
 
           <Pressable
             onPress={refrescar}
+            disabled={procesando}
+            accessibilityRole="button"
             style={[
               styles.refreshButton,
               {
                 backgroundColor: theme.card,
                 borderColor: theme.border,
+                opacity: procesando ? 0.5 : 1,
               },
             ]}
           >
 
             <Text
-              style={{
-                color: theme.primary,
-                fontWeight: '600',
-              }}
+              style={[
+                styles.buttonText,
+                { color: theme.primary },
+              ]}
             >
               Actualizar solicitudes
             </Text>
@@ -439,12 +548,18 @@ export default function SolicitudesScreen() {
         {/* EXPLORAR PROYECTOS */}
 
         <Pressable
+          disabled={procesando}
           onPress={() =>
             navigation.navigate('MainTabs', {
               screen: 'Buscar',
             })
           }
-          style={styles.backLink}
+          style={[
+            styles.backLink,
+            {
+              opacity: procesando ? 0.5 : 1,
+            },
+          ]}
         >
 
           <Text
@@ -464,7 +579,8 @@ export default function SolicitudesScreen() {
 }
 
 // ======================================================
-// ESTILOS
+// ESTILOS ESPECÍFICOS DE LA PANTALLA
+// Los colores se obtienen del tema global.
 // ======================================================
 
 const styles = StyleSheet.create({
@@ -501,6 +617,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
+  tabText: {
+    fontSize: 12,
+  },
+
+  projectName: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+
+  userInfo: {
+    fontSize: 12,
+  },
+
+  roleInfo: {
+    fontSize: 13,
+  },
+
+  date: {
+    fontSize: 11,
+  },
+
+  description: {
+    lineHeight: 20,
+  },
+
+  message: {
+    fontWeight: '600',
+    lineHeight: 20,
+  },
+
+  buttonText: {
+    fontWeight: '600',
+  },
+
   actions: {
     flexDirection: 'row',
     gap: 12,
@@ -521,6 +671,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 24,
     gap: 14,
+  },
+
+  processing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    gap: 10,
   },
 
   retryButton: {

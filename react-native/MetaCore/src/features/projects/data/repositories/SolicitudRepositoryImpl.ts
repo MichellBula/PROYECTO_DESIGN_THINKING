@@ -1,14 +1,15 @@
 import type {
-    ListadoSolicitudes,
-    Solicitud,
+  DecisionSolicitud,
+  ListadoSolicitudes,
+  Solicitud,
 } from '../../domain/entities/Solicitud';
 
 import type {
-    SolicitudRepository,
+  SolicitudRepository,
 } from '../../domain/repositories/SolicitudRepository';
 
 import type {
-    SolicitudRemoteDataSource,
+  SolicitudRemoteDataSource,
 } from '../datasources/SolicitudRemoteDataSource';
 
 export class SolicitudRepositoryImpl
@@ -41,5 +42,18 @@ export class SolicitudRepositoryImpl
 
     return this.dataSource
       .obtenerSolicitudes(idUsuario);
+  }
+
+  responderSolicitud(
+    robleId: string,
+    idUsuario: number,
+    decision: DecisionSolicitud
+  ): Promise<void> {
+
+    return this.dataSource.responderSolicitud(
+      robleId,
+      idUsuario,
+      decision
+    );
   }
 }
