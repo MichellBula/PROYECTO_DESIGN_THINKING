@@ -10,7 +10,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 export default function GroupEditorScreen() {
@@ -26,16 +26,23 @@ export default function GroupEditorScreen() {
   const isLeader = !!project && project.leaderId === currentUser.id;
   const members = project ? membersFor(project.id) : [];
   const candidates = members.filter(member => member.id !== project?.leaderId);
-  const [name, setName] = useState('');
-  const [selected, setSelected] = useState<string[]>([]);
+  const [name, setName] = useState(editRoom?.name ?? '');
+  const [selected, setSelected] = useState<string[]>(
+    () => editRoom?.members.filter(id => id !== project?.leaderId) ?? []
+  );
   const [error, setError] = useState('');
+  const [editedGroup, setEditedGroup] = useState({
+    id: editRoom?.id,
+    leaderId: project?.leaderId,
+  });
 
-  // Inicializa los campos cuando se abre un grupo existente.
-  useEffect(() => {
+  // Reinicia el formulario al cambiar de grupo o de líder.
+  if (editedGroup.id !== editRoom?.id || editedGroup.leaderId !== project?.leaderId) {
+    setEditedGroup({ id: editRoom?.id, leaderId: project?.leaderId });
     setName(editRoom?.name ?? '');
     setSelected(editRoom?.members.filter(id => id !== project?.leaderId) ?? []);
     setError('');
-  }, [editRoom?.id, project?.leaderId]);
+  }
 
   function toggleMember(id: string) {
     setError('');

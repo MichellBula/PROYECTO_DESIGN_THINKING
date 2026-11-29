@@ -1,4 +1,4 @@
-import type { RegistroAvance } from "../entities/Avance";
+import type { RegistroAvance } from "../entities/avance";
 import type { AvanceRepository } from "../repositories/AvanceRepository";
 
 export class GetAvanceById {

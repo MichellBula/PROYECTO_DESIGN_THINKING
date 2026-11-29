@@ -6,7 +6,7 @@ import { RobleApiClient } from "roble-client";
 import { AvanceRemoteDatasource } from "../../src/features/avance/data/datasources/AvanceRemoteDatasource";
 import { AvanceRepositoryImpl } from "../../src/features/avance/data/repositories/AvanceRepositoryImpl";
 
-import { Avance } from "../../src/features/avance/domain/entities/Avance";
+import { Avance } from "../../src/features/avance/domain/entities/avance";
 
 import { CreateAvance } from "../../src/features/avance/domain/usecases/CreateAvance";
 import { GetAvanceById } from "../../src/features/avance/domain/usecases/GetAvanceById";

@@ -1,4 +1,4 @@
-import { Comentario, type RegistroComentario } from "../../domain/entities/Comentario";
+import { Comentario, type RegistroComentario } from "../../domain/entities/comentario";
 
 export class ComentarioModel extends Comentario {
   static fromEntity(comentario: Comentario): ComentarioModel {

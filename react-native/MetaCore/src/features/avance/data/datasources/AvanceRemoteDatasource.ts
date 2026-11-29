@@ -1,6 +1,6 @@
 import type { RobleApiClient } from "roble-client";
 
-import type { RegistroAvance } from "../../domain/entities/Avance";
+import type { RegistroAvance } from "../../domain/entities/avance";
 import { AvanceModel } from "../models/AvanceModel";
 
 // No convertir null o "" en 0: se comporta como int.tryParse de Dart.

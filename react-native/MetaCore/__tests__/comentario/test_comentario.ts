@@ -5,7 +5,7 @@ import "dotenv/config";
 import { RobleClient } from "../../src/core/roble/RobleClient";
 import { ComentarioRemoteDatasource } from "../../src/features/comentario/data/datasources/ComentarioRemoteDatasource";
 import { ComentarioRepositoryImpl } from "../../src/features/comentario/data/repositories/ComentarioRepositoryImpl";
-import { Comentario } from "../../src/features/comentario/domain/entities/Comentario";
+import { Comentario } from "../../src/features/comentario/domain/entities/comentario";
 import { CreateComentario } from "../../src/features/comentario/domain/usecases/CreateComentario";
 import { GetComentariosByPublicacion } from "../../src/features/comentario/domain/usecases/GetComentariosByPublicacion";
 // =======================================================

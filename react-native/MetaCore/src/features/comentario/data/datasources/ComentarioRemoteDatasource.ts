@@ -1,6 +1,6 @@
 import type { RobleApiClient } from "roble-client";
 
-import type { RegistroComentario } from "../../domain/entities/Comentario";
+import type { RegistroComentario } from "../../domain/entities/comentario";
 import { ComentarioModel } from "../models/ComentarioModel";
 
 // int.tryParse del código Dart, sin convertir valores nulos a cero.

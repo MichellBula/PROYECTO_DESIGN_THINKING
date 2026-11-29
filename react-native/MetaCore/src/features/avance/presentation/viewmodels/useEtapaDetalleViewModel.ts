@@ -19,7 +19,7 @@ import {
 import {
     Avance,
     type RegistroAvance,
-} from '../../domain/entities/Avance';
+} from '../../domain/entities/avance';
 
 export function useEtapaDetalleViewModel(
   idProyecto: number,

@@ -1,4 +1,4 @@
-import type { Avance, RegistroAvance } from "../../domain/entities/Avance";
+import type { Avance, RegistroAvance } from "../../domain/entities/avance";
 import type { AvanceRepository } from "../../domain/repositories/AvanceRepository";
 import { AvanceRemoteDatasource } from "../datasources/AvanceRemoteDatasource";
 import { AvanceModel } from "../models/AvanceModel";
