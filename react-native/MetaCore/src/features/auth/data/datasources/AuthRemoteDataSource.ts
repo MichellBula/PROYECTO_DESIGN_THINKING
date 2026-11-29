@@ -1,4 +1,5 @@
-import type { AuthUser } from "../../domain/entities/AuthUser";
+import type { AuthUser } from '../../domain/entities/AuthUser';
+import type { DatosRegistro } from '../../domain/entities/DatosRegistro';
 
 export interface AuthRemoteDataSource {
   login(params: {
@@ -11,6 +12,10 @@ export interface AuthRemoteDataSource {
     password: string;
     name: string;
   }): Promise<void>;
+
+  registrarConPerfil(datos: DatosRegistro): Promise<void>;
+
+  completarRegistro(datos: DatosRegistro): Promise<void>;
 
   obtenerUsuarioActual(): Promise<AuthUser | null>;
 

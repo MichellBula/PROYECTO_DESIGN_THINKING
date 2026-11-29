@@ -1,16 +1,18 @@
+import { useState } from 'react';
+
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 
 import {
-    ActivityIndicator,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,17 +22,20 @@ import { AppScrollView } from '@/core/components/ui/app-scroll-view';
 import { BackgroundGradients } from '@/theme/theme';
 
 import {
-    useTheme,
-    useThemeSettings,
+  useTheme,
+  useThemeSettings,
 } from '@/theme/useTheme';
 
-import {
-    useLoginViewModel,
-} from '../viewmodels/useLoginViewModel';
+import { useLoginViewModel } from '../viewmodels/useLoginViewModel';
+
+import RegistroScreen from './RegistroScreen';
 
 export default function LoginScreen() {
   const theme = useTheme();
   const { isDark } = useThemeSettings();
+
+  const [mostrarRegistro, setMostrarRegistro] =
+    useState(false);
 
   const {
     email,
@@ -43,6 +48,29 @@ export default function LoginScreen() {
     alternarPassword,
     ingresar,
   } = useLoginViewModel();
+
+  function abrirRegistro() {
+    if (cargando) return;
+
+    cambiarPassword('');
+    setMostrarRegistro(true);
+  }
+
+  function cerrarRegistro() {
+    setMostrarRegistro(false);
+  }
+
+  // Mostrar formulario de creación de cuenta.
+
+  if (mostrarRegistro) {
+    return (
+      <RegistroScreen
+        onVolver={cerrarRegistro}
+      />
+    );
+  }
+
+  // Mostrar formulario de inicio de sesión.
 
   return (
     <LinearGradient
@@ -317,6 +345,62 @@ export default function LoginScreen() {
                     </Text>
                   )}
                 </Pressable>
+
+                {/* SEPARADOR */}
+
+                <View style={styles.separator}>
+                  <View
+                    style={[
+                      styles.separatorLine,
+                      { backgroundColor: theme.border },
+                    ]}
+                  />
+
+                  <Text
+                    style={[
+                      styles.separatorText,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    ¿No tienes una cuenta?
+                  </Text>
+
+                  <View
+                    style={[
+                      styles.separatorLine,
+                      { backgroundColor: theme.border },
+                    ]}
+                  />
+                </View>
+
+                {/* BOTÓN CREAR CUENTA */}
+
+                <Pressable
+                  onPress={abrirRegistro}
+                  disabled={cargando}
+                  accessibilityRole="button"
+                  accessibilityLabel="Crear cuenta"
+                  accessibilityState={{
+                    disabled: cargando,
+                  }}
+                  style={[
+                    styles.registerButton,
+                    {
+                      borderColor: theme.primary,
+                      backgroundColor: theme.card,
+                      opacity: cargando ? 0.5 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.registerButtonText,
+                      { color: theme.primary },
+                    ]}
+                  >
+                    Crear cuenta
+                  </Text>
+                </Pressable>
               </View>
 
               {/* TEXTO INFERIOR */}
@@ -450,6 +534,35 @@ const styles = StyleSheet.create({
   },
 
   loginButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+
+  separator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+
+  separatorLine: {
+    flex: 1,
+    height: 1,
+  },
+
+  separatorText: {
+    fontSize: 12,
+    textAlign: 'center',
+  },
+
+  registerButton: {
+    minHeight: 54,
+    borderWidth: 1,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  registerButtonText: {
     fontSize: 15,
     fontWeight: '700',
   },
