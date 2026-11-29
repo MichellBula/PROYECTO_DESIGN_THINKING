@@ -10,28 +10,64 @@ import type {
   UsuarioReader,
 } from '../../domain/repositories/BuscarPorts';
 
+// Convertir valores de Roble a números enteros.
 function toInt(value: unknown): number | null {
-  if (value === null || value === undefined) return null;
-  const text = String(value).trim();
-  if (!/^[+-]?\d+$/.test(text)) return null;
-  const number = Number(text);
+  if (value === null || value === undefined) {
+    return null;
+  }
+
+  const number = Number(value);
+
   return Number.isSafeInteger(number) ? number : null;
 }
 
-function toText(value: unknown, fallback = ""): string {
-  return value === null || value === undefined
-    ? fallback
-    : String(value);
+// Convertir valores de Roble a texto.
+function toText(value: unknown, fallback = ''): string {
+  if (value === null || value === undefined) {
+    return fallback;
+  }
+
+  return String(value);
 }
 
+// Formatear fechas como DD/MM/YYYY.
 function formatDate(date: Date): string {
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return day + "/" + month + "/" + date.getFullYear();
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+
+  return `${day}/${month}/${date.getFullYear()}`;
 }
 
-// El datasource no instancia dependencias de otras features: se inyectarán
-// cuando se migren convocatoria, roles, habilidades y usuario.
+// Manejar fechas completas y fechas sin hora.
+function formatClosingDate(value: unknown): string {
+  const rawDate = toText(value).trim();
+
+  if (!rawDate) {
+    return '';
+  }
+
+  // Una fecha YYYY-MM-DD no debe cambiar de día por la zona horaria.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    const [year, month, day] = rawDate.split('-').map(Number);
+
+    const date = new Date(year, month - 1, day);
+
+    const valid =
+      date.getFullYear() === year &&
+      date.getMonth() === month - 1 &&
+      date.getDate() === day;
+
+    return valid ? formatDate(date) : '';
+  }
+
+  // Para fechas con hora, respetar la conversión a hora local.
+  const date = new Date(rawDate);
+
+  return Number.isNaN(date.getTime())
+    ? ''
+    : formatDate(date);
+}
+
 export class BuscarRemoteDatasource {
   constructor(
     private readonly roble: RobleApiClient,
@@ -41,147 +77,201 @@ export class BuscarRemoteDatasource {
     private readonly usuarioDatasource: UsuarioReader
   ) {}
 
+  // Obtener y preparar los proyectos registrados en Roble.
   async getProjects(): Promise<ProjectInfo[]> {
-    console.log("[BUSCAR] Iniciando carga de proyectos");
+    console.log('[BUSCAR] Consultando proyectos de Roble...');
 
-    // 1. Tablas principales y catálogos de Roble.
-    const proyectos = (await this.roble.read("proyecto")) as RegistroRoble[];
-    const categorias = (await this.roble.read("categoria")) as RegistroRoble[];
-    const rolesCatalogo = (await this.roble.read("rol")) as RegistroRoble[];
-    const habilidadesCatalogo =
-      (await this.roble.read("habilidad")) as RegistroRoble[];
+    // Consultar proyectos y catálogos.
+    const [
+      proyectos,
+      categorias,
+      rolesCatalogo,
+      habilidadesCatalogo,
+    ] = await Promise.all([
+      this.roble.read('proyecto') as Promise<RegistroRoble[]>,
+      this.roble.read('categoria') as Promise<RegistroRoble[]>,
+      this.roble.read('rol') as Promise<RegistroRoble[]>,
+      this.roble.read('habilidad') as Promise<RegistroRoble[]>,
+    ]);
 
-    console.log("[BUSCAR] Proyectos encontrados:", proyectos.length);
-    console.log("[BUSCAR] Categorías:", categorias.length);
-    console.log("[BUSCAR] Roles:", rolesCatalogo.length);
-    console.log("[BUSCAR] Habilidades:", habilidadesCatalogo.length);
-
-    // 2. Mapas por identificador.
+    // Relacionar categorías con sus identificadores.
     const categoriasPorId = new Map<number, string>();
+
     for (const categoria of categorias) {
-      const id = toInt(categoria["id_categoria"]);
-      const nombre = toText(categoria["nombre_categoria"]).trim();
-      if (id !== null && nombre) categoriasPorId.set(id, nombre);
-    }
+      const id = toInt(categoria['id_categoria']);
+      const nombre = toText(categoria['nombre_categoria']).trim();
 
-    const rolesPorId = new Map<number, string>();
-    for (const rol of rolesCatalogo) {
-      const id = toInt(rol["id_rol"]);
-      const nombre = toText(rol["nombre_rol"]).trim();
-      if (id !== null && nombre) rolesPorId.set(id, nombre);
-    }
-
-    const habilidadesPorId = new Map<number, string>();
-    for (const habilidad of habilidadesCatalogo) {
-      const id = toInt(habilidad["id_habilidad"]);
-      const nombre = toText(habilidad["nombre_habilidad"]).trim();
-      if (id !== null && nombre) habilidadesPorId.set(id, nombre);
-    }
-
-    // 3. Construir ProjectInfo para cada proyecto.
-    const resultado: ProjectInfo[] = [];
-
-    for (const proyecto of proyectos) {
-      try {
-        const idProyecto = toInt(proyecto["id_proyecto"]);
-        const idCreador = toInt(proyecto["id_creador"]);
-        const idCategoria = toInt(proyecto["id_categoria"]);
-
-        if (idProyecto === null) {
-          console.warn(
-            "[BUSCAR] Proyecto ignorado: id_proyecto inválido."
-          );
-          continue;
-        }
-
-        console.log("[BUSCAR] Procesando proyecto:", idProyecto);
-
-        // Líder: tabla usuario.
-        let leader = "Usuario";
-        if (idCreador !== null) {
-          const usuario =
-            await this.usuarioDatasource.obtenerUsuarioPorId(idCreador);
-          if (usuario) leader = usuario.nombreUsuario;
-        }
-        if (!leader.startsWith("@")) leader = "@" + leader;
-
-        // Categoría: catálogo.
-        const area =
-          idCategoria === null
-            ? "Sin categoría"
-            : categoriasPorId.get(idCategoria) ?? "Sin categoría";
-
-        // Fecha final de convocatoria.
-        const convocatoria =
-          await this.convocatoriaDatasource.getConvocatoriaByProject(
-            idProyecto
-          );
-
-        let closingDate = "";
-        if (convocatoria) {
-          const rawFecha = toText(convocatoria["fecha_final"]);
-          const fecha = new Date(rawFecha);
-          if (rawFecha && !Number.isNaN(fecha.getTime())) {
-            closingDate = formatDate(fecha);
-          }
-        }
-
-        // Roles y cantidad de vacantes configuradas.
-        const relacionesRoles =
-          await this.rolesDatasource.getRolesByProject(idProyecto);
-        const projectRoles: string[] = [];
-        let vacancies = 0;
-
-        for (const relacion of relacionesRoles) {
-          const idRol = toInt(relacion["id_rol"]);
-          vacancies += toInt(relacion["cantidad"]) ?? 0;
-          if (idRol === null) continue;
-
-          const nombreRol = rolesPorId.get(idRol);
-          if (nombreRol) projectRoles.push(nombreRol);
-        }
-
-        // Habilidades, usadas como palabras clave para búsqueda.
-        const relacionesHabilidades =
-          await this.skillsDatasource.getSkillsByProject(idProyecto);
-        const habilidades: string[] = [];
-
-        for (const relacion of relacionesHabilidades) {
-          const idHabilidad = toInt(relacion["id_habilidad"]);
-          if (idHabilidad === null) continue;
-
-          const nombreHabilidad = habilidadesPorId.get(idHabilidad);
-          if (nombreHabilidad) habilidades.push(nombreHabilidad);
-        }
-
-        // Separación de requisitos por coma, punto y coma o salto de línea.
-        const requisitos = toText(proyecto["requisitos"])
-          .split(/[,;\n]/)
-          .map((item) => item.trim())
-          .filter((item) => item.length > 0);
-
-        resultado.push({
-          idProyecto,
-          leader,
-          name: toText(proyecto["nombre"], "Proyecto sin nombre"),
-          members: toText(proyecto["num_integrantes"], "0"),
-          vacancies: String(vacancies),
-          closingDate,
-          area,
-          description: toText(proyecto["descripcion"]),
-          requirements: requisitos,
-          roles: projectRoles,
-          keywords: habilidades.join(" "),
-        });
-
-        console.log("[BUSCAR] Proyecto agregado:", idProyecto);
-      } catch (error) {
-        // Igual que en Flutter: un proyecto fallido no detiene toda la lista.
-        console.error("[BUSCAR] Error procesando proyecto:", error);
+      if (id !== null && nombre) {
+        categoriasPorId.set(id, nombre);
       }
     }
 
-    console.log("[BUSCAR] Proyectos listos:", resultado.length);
+    // Relacionar roles con sus identificadores.
+    const rolesPorId = new Map<number, string>();
+
+    for (const rol of rolesCatalogo) {
+      const id = toInt(rol['id_rol']);
+      const nombre = toText(rol['nombre_rol']).trim();
+
+      if (id !== null && nombre) {
+        rolesPorId.set(id, nombre);
+      }
+    }
+
+    // Relacionar habilidades con sus identificadores.
+    const habilidadesPorId = new Map<number, string>();
+
+    for (const habilidad of habilidadesCatalogo) {
+      const id = toInt(habilidad['id_habilidad']);
+      const nombre = toText(habilidad['nombre_habilidad']).trim();
+
+      if (id !== null && nombre) {
+        habilidadesPorId.set(id, nombre);
+      }
+    }
+
+    const resultado: ProjectInfo[] = [];
+
+    // Procesar cada proyecto.
+    for (const proyecto of proyectos) {
+      try {
+        const idProyecto = toInt(proyecto['id_proyecto']);
+        const idCreador = toInt(proyecto['id_creador']);
+        const idCategoria = toInt(proyecto['id_categoria']);
+
+        if (idProyecto === null) {
+          console.warn('[BUSCAR] Proyecto sin ID válido.');
+          continue;
+        }
+
+        // Consultar información relacionada con el proyecto.
+        const [
+          usuario,
+          convocatoria,
+          relacionesRoles,
+          relacionesHabilidades,
+        ] = await Promise.all([
+          idCreador !== null
+            ? this.usuarioDatasource.obtenerUsuarioPorId(idCreador)
+            : Promise.resolve(null),
+
+          this.convocatoriaDatasource.getConvocatoriaByProject(
+            idProyecto
+          ),
+
+          this.rolesDatasource.getRolesByProject(
+            idProyecto
+          ),
+
+          this.skillsDatasource.getSkillsByProject(
+            idProyecto
+          ),
+        ]);
+
+        // LÍDER
+        let leader = usuario?.nombreUsuario?.trim() || 'Usuario';
+
+        if (!leader.startsWith('@')) {
+          leader = `@${leader}`;
+        }
+
+        // CATEGORÍA
+        const area = idCategoria !== null
+          ? categoriasPorId.get(idCategoria) ?? 'Sin categoría'
+          : 'Sin categoría';
+
+        // FECHA DE CIERRE
+        const closingDate = convocatoria
+          ? formatClosingDate(convocatoria['fecha_final'])
+          : '';
+
+        // ROLES Y VACANTES
+        const projectRoles: string[] = [];
+
+        let vacancies = 0;
+
+        for (const relacion of relacionesRoles) {
+          const idRol = toInt(relacion['id_rol']);
+          const cantidad = Math.max(
+            0,
+            toInt(relacion['cantidad']) ?? 0
+          );
+
+          vacancies += cantidad;
+
+          if (idRol === null) {
+            continue;
+          }
+
+          const nombreRol = rolesPorId.get(idRol);
+
+          if (nombreRol) {
+            projectRoles.push(`${nombreRol} (${cantidad})`);
+          }
+        }
+
+        // HABILIDADES
+        const habilidades = new Set<string>();
+
+        for (const relacion of relacionesHabilidades) {
+          const idHabilidad = toInt(relacion['id_habilidad']);
+
+          if (idHabilidad === null) {
+            continue;
+          }
+
+          const nombreHabilidad = habilidadesPorId.get(idHabilidad);
+
+          if (nombreHabilidad) {
+            habilidades.add(nombreHabilidad);
+          }
+        }
+
+        // REQUISITOS
+        const requisitos = toText(proyecto['requisitos'])
+          .split(/[,;\n]/)
+          .map(item => item.trim())
+          .filter(item => item.length > 0);
+
+        // CREAR EL OBJETO QUE RECIBE LA INTERFAZ
+        resultado.push({
+          idProyecto,
+
+          leader,
+
+          name:
+            toText(proyecto['nombre']).trim() ||
+            'Proyecto sin nombre',
+
+          members: toText(proyecto['num_integrantes'], '0'),
+
+          vacancies: String(vacancies),
+
+          closingDate,
+
+          area,
+
+          description: toText(proyecto['descripcion']),
+
+          requirements: requisitos,
+
+          roles: projectRoles,
+
+          keywords: Array.from(habilidades).join(', '),
+        });
+      } catch (error) {
+        console.error(
+          '[BUSCAR] Error procesando proyecto:',
+          error
+        );
+      }
+    }
+
+    console.log(
+      '[BUSCAR] Proyectos preparados:',
+      resultado.length
+    );
+
     return resultado;
   }
 }

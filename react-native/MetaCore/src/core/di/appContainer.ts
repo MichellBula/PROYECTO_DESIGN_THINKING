@@ -16,6 +16,11 @@ import { ComentarioRepositoryImpl } from '@/features/comentario/data/repositorie
 import { HomeRemoteDataSource } from '@/features/home/data/datasources/HomeRemoteDataSource';
 import { HomeRepositoryImpl } from '@/features/home/data/repositories/HomeRepositoryImpl';
 
+// Buscar
+import { BuscarRemoteDatasource } from '@/features/buscar/data/datasources/BuscarRemoteDatasource';
+import { BuscarRobleReaders } from '@/features/buscar/data/datasources/BuscarRobleReaders';
+import { BuscarRepositoryImpl } from '@/features/buscar/data/repositories/BuscarRepositoryImpl';
+
 // Board
 import { BoardRepositoryImpl } from '@/features/board/data/repositories/BoardRepositoryImpl';
 
@@ -26,15 +31,12 @@ import { ChatRepositoryImpl } from '@/features/collaboration/data/repositories/C
 // Projects
 import { ProjectLocalDataSource } from '@/features/projects/data/datasources/ProjectLocalDataSource';
 import { ProjectRepositoryImpl } from '@/features/projects/data/repositories/ProjectRepositoryImpl';
-
-// Solicitudes
 import { SolicitudRemoteDataSource } from '@/features/projects/data/datasources/SolicitudRemoteDataSource';
 import { SolicitudRepositoryImpl } from '@/features/projects/data/repositories/SolicitudRepositoryImpl';
 
 // Profile
 import { PerfilRemoteDataSource } from '@/features/profile/data/datasources/PerfilRemoteDataSource';
 import { PerfilRepositoryImpl } from '@/features/profile/data/repositories/PerfilRepositoryImpl';
-
 import { UsuarioStatsRemoteDataSource } from '@/features/profile/data/datasources/UsuarioStatsRemoteDataSource';
 import { UsuarioStatsRepositoryImpl } from '@/features/profile/data/repositories/UsuarioStatsRepositoryImpl';
 import { UsuarioStatsService } from '@/features/profile/domain/services/UsuarioStatsService';
@@ -85,6 +87,24 @@ appContainer.register(
     homeDataSource,
     appContainer.resolve(TOKENS.ComentarioRepository)
   )
+);
+
+// BUSCAR
+
+const buscarReaders =
+  new BuscarRobleReaders(RobleClient.instance);
+
+const buscarDataSource = new BuscarRemoteDatasource(
+  RobleClient.instance,
+  buscarReaders,
+  buscarReaders,
+  buscarReaders,
+  buscarReaders
+);
+
+appContainer.register(
+  TOKENS.BuscarRepository,
+  new BuscarRepositoryImpl(buscarDataSource)
 );
 
 // TABLERO
@@ -149,7 +169,7 @@ appContainer.register(
   )
 );
 
-// REPOSITORIOS
+// REPOSITORIOS DISPONIBLES
 
 export const authRepository =
   appContainer.resolve(TOKENS.AuthRepository);
@@ -162,6 +182,9 @@ export const comentarioRepository =
 
 export const homeRepository =
   appContainer.resolve(TOKENS.HomeRepository);
+
+export const buscarRepository =
+  appContainer.resolve(TOKENS.BuscarRepository);
 
 export const boardRepository =
   appContainer.resolve(TOKENS.BoardRepository);

@@ -6,6 +6,8 @@ import type { ComentarioRepository } from '@/features/comentario/domain/reposito
 
 import type { HomeRepository } from '@/features/home/domain/repositories/HomeRepository';
 
+import type { BuscarRepository } from '@/features/buscar/domain/repositories/BuscarRepository';
+
 import type { BoardRepository } from '@/features/board/domain/repositories/BoardRepository';
 
 import type { ChatRepository } from '@/features/collaboration/domain/repositories/ChatRepository';
@@ -27,6 +29,7 @@ type Dependencies = {
   [TOKENS.AvanceRepository]: AvanceRepository;
   [TOKENS.ComentarioRepository]: ComentarioRepository;
   [TOKENS.HomeRepository]: HomeRepository;
+  [TOKENS.BuscarRepository]: BuscarRepository;
   [TOKENS.BoardRepository]: BoardRepository;
   [TOKENS.ChatRepository]: ChatRepository;
   [TOKENS.ProjectRepository]: ProjectRepository;
