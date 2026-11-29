@@ -1,13 +1,14 @@
 ﻿
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
 import { SymbolView } from 'expo-symbols';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import {
+    ActivityIndicator,
     KeyboardAvoidingView,
     Platform,
     Pressable,
@@ -21,7 +22,7 @@ import {
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
+import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 
 import {
     ChatAvatar,
@@ -39,11 +40,14 @@ export default function ConversationScreen() {
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
-  const { projects, currentUser } = useDemoProjects();
+  const { idUsuario } = useAuth();
+  const currentUserId = idUsuario === null ? '' : String(idUsuario);
 
   const {
     rooms,
     messages,
+    projectFor,
+    loadProject,
     membersFor,
     sendMessage,
     canAccessProject,
@@ -51,13 +55,35 @@ export default function ConversationScreen() {
 
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loadStatus, setLoadStatus] =
+    useState<'loading' | 'ready' | 'error'>('loading');
+  const [reloadCount, setReloadCount] = useState(0);
 
   const listRef = useRef<ScrollView>(null);
 
-  // Recuperamos el proyecto y la conversación.
-  const project = projects.find(
-    (item) => item.id === projectId,
-  );
+  // Actualiza los integrantes cuando se abre la conversación.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoadStatus('loading');
+    setLoadError('');
+
+    void loadProject(projectId)
+      .then(() => {
+        if (active) setLoadStatus('ready');
+      })
+      .catch(caught => {
+        if (!active) return;
+        setLoadError(caught instanceof Error
+          ? caught.message
+          : 'No se pudo consultar el proyecto.');
+        setLoadStatus('error');
+      });
+
+    return () => { active = false; };
+  }, [loadProject, projectId, reloadCount]));
+
+  const project = projectFor(projectId);
 
   const room = rooms.find(
     (item) =>
@@ -67,13 +93,14 @@ export default function ConversationScreen() {
 
   // Verificamos que el usuario pertenezca al chat.
   const allowed =
+    loadStatus === 'ready' &&
     !!project &&
     !!room &&
-    room.members.includes(currentUser.id) &&
+    room.members.includes(currentUserId) &&
     canAccessProject(projectId);
 
   const members = project
-    ? membersFor(project.id)
+    ? membersFor(projectId)
     : [];
 
   // Ordenamos los mensajes de la conversación.
@@ -87,7 +114,7 @@ export default function ConversationScreen() {
     [messages, roomId],
   );
 
-  const isLeader = project?.leaderId === currentUser.id;
+  const isLeader = project?.leaderId === currentUserId;
 
   // Obtenemos el nombre del destinatario en chats privados.
   const peer =
@@ -96,7 +123,7 @@ export default function ConversationScreen() {
           (member) =>
             member.id ===
             room.members.find(
-              (id) => id !== currentUser.id,
+              (id) => id !== currentUserId,
             ),
         )
       : null;
@@ -106,9 +133,9 @@ export default function ConversationScreen() {
       ? peer?.name ?? room?.name
       : room?.name;
 
-  // Envía un mensaje mediante el contexto local.
+  // Envía un mensaje al almacenamiento actual del contexto.
   function submit() {
-    if (!room) return;
+    if (!room || !allowed) return;
 
     const result = sendMessage(room.id, draft);
 
@@ -121,27 +148,46 @@ export default function ConversationScreen() {
   }
 
   // Impedimos acceder a conversaciones no autorizadas.
-  if (!allowed || !room) {
+  if (loadStatus !== 'ready' || !allowed || !room) {
     return (
-      <View
-        style={{
-          flex: 1,
-          padding: 24,
-          backgroundColor: theme.background,
-          gap: 20,
-        }}
+      <LinearGradient
+        colors={BackgroundGradients[isDark ? 'dark' : 'light']}
+        locations={[0, 0.24, 0.6, 1]}
+        style={{ flex: 1 }}
       >
-        <Text style={{ color: theme.text }}>
-          No tienes acceso a esta conversación o ya fue eliminada.
-        </Text>
+        <View style={styles.stateContainer}>
+          <ChatBackTitle
+            title="Chat"
+            onBack={() => navigation.replace('ChatsProyecto', { projectId })}
+          />
 
-        <ChatButton
-          label="Volver a chats"
-          onPress={() =>
-            navigation.replace('ChatsProyecto', { projectId })
-          }
-        />
-      </View>
+          {loadStatus === 'loading' ? (
+            <View style={styles.stateRow}>
+              <ActivityIndicator color={theme.primary} />
+              <Text style={{ color: theme.textSecondary }}>
+                Cargando conversación...
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text accessibilityRole="alert" style={{ color: theme.text }}>
+                {loadStatus === 'error'
+                  ? loadError
+                  : 'No tienes acceso a esta conversación o ya fue eliminada.'}
+              </Text>
+              <ChatButton
+                label="Reintentar"
+                onPress={() => setReloadCount(value => value + 1)}
+              />
+              <ChatButton
+                label="Volver a chats"
+                secondary
+                onPress={() => navigation.replace('ChatsProyecto', { projectId })}
+              />
+            </>
+          )}
+        </View>
+      </LinearGradient>
     );
   }
 
@@ -282,7 +328,7 @@ export default function ConversationScreen() {
 
           {roomMessages.map((message) => {
             const mine =
-              message.senderId === currentUser.id;
+              message.senderId === currentUserId;
 
             const sender =
               members.find(
@@ -442,6 +488,21 @@ export default function ConversationScreen() {
 }
 
 const styles = StyleSheet.create({
+  stateContainer: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 18,
+    gap: 18,
+  },
+
+  stateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+
   titleWithBoard: {
     flexDirection: 'row',
     alignItems: 'center',

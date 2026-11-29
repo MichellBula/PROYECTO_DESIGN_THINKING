@@ -1,758 +1,592 @@
-import { AppScrollView } from '@/core/components/ui/app-scroll-view';
 
-import {
-  ChatAvatar,
-  ChatBackTitle,
-  ChatButton,
-  ChatPanel,
-} from '@/features/collaboration/presentation/components/ChatUI';
-
-import {
-  useCollaboration,
-  type ChatRoom,
-} from '@/features/collaboration/presentation/context/CollaborationContext';
-
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
-
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useMemo, useRef, useState } from 'react';
+
+import {
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+} from 'react-native';
 
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 
-import {
-  useNavigation,
-  useRoute,
-  type RouteProp,
-} from '@react-navigation/native';
-
-import type {
-  NativeStackNavigationProp,
-} from '@react-navigation/native-stack';
-
-import { LinearGradient } from 'expo-linear-gradient';
-import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 
 import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+    ChatAvatar,
+    ChatBackTitle,
+    ChatButton,
+} from '@/features/collaboration/presentation/components/ChatUI';
 
-export default function ProjectChatsScreen() {
-  const navigation =
-    useNavigation<
-      NativeStackNavigationProp<
-        RootStackParamList,
-        'ChatsProyecto'
-      >
-    >();
+import { useCollaboration } from '@/features/collaboration/presentation/context/CollaborationContext';
 
-  const route =
-    useRoute<
-      RouteProp<RootStackParamList, 'ChatsProyecto'>
-    >();
-
-  const { projectId } = route.params;
+export default function ConversationScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'ChatRoom'>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'ChatRoom'>>();
+  const { projectId, roomId } = route.params;
 
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
-  const { projects, currentUser } = useDemoProjects();
+  const { idUsuario } = useAuth();
+  const currentUserId = idUsuario === null ? '' : String(idUsuario);
 
   const {
-    visibleRooms,
-    membersFor,
+    rooms,
     messages,
+    projectFor,
+    loadProject,
+    membersFor,
+    sendMessage,
     canAccessProject,
-    startPrivateChat,
-    deleteGroup,
   } = useCollaboration();
 
+  const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loadStatus, setLoadStatus] =
+    useState<'loading' | 'ready' | 'error'>('loading');
+  const [reloadCount, setReloadCount] = useState(0);
 
-  const [deleteTarget, setDeleteTarget] =
-    useState<ChatRoom | null>(null);
+  const listRef = useRef<ScrollView>(null);
 
-  // Solo se muestra un menú desplegable de grupo a la vez.
-  const [openMenuId, setOpenMenuId] =
-    useState<string | null>(null);
+  // Actualiza los integrantes cuando se abre la conversación.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoadStatus('loading');
+    setLoadError('');
 
-  const project = projects.find(
-    item => item.id === projectId
+    void loadProject(projectId)
+      .then(() => {
+        if (active) setLoadStatus('ready');
+      })
+      .catch(caught => {
+        if (!active) return;
+        setLoadError(caught instanceof Error
+          ? caught.message
+          : 'No se pudo consultar el proyecto.');
+        setLoadStatus('error');
+      });
+
+    return () => { active = false; };
+  }, [loadProject, projectId, reloadCount]));
+
+  const project = projectFor(projectId);
+
+  const room = rooms.find(
+    (item) =>
+      item.id === roomId &&
+      item.projectId === projectId,
   );
 
-  const accessible = project
-    ? canAccessProject(project.id)
-    : false;
+  // Verificamos que el usuario pertenezca al chat.
+  const allowed =
+    loadStatus === 'ready' &&
+    !!project &&
+    !!room &&
+    room.members.includes(currentUserId) &&
+    canAccessProject(projectId);
 
   const members = project
-    ? membersFor(project.id)
+    ? membersFor(projectId)
     : [];
 
-  const isLeader =
-    project?.leaderId === currentUser.id;
-
-  const rooms = accessible
-    ? visibleRooms(projectId)
-    : [];
-
-  const groups = rooms.filter(
-    room => room.type === 'group'
+  // Ordenamos los mensajes de la conversación.
+  const roomMessages = useMemo(
+    () =>
+      messages
+        .filter((message) => message.roomId === roomId)
+        .sort((a, b) =>
+          a.sentAt.localeCompare(b.sentAt),
+        ),
+    [messages, roomId],
   );
 
-  const privates = rooms.filter(
-    room => room.type === 'private'
-  );
+  const isLeader = project?.leaderId === currentUserId;
 
-  function openRoom(roomId: string) {
-    setOpenMenuId(null);
+  // Obtenemos el nombre del destinatario en chats privados.
+  const peer =
+    room?.type === 'private'
+      ? members.find(
+          (member) =>
+            member.id ===
+            room.members.find(
+              (id) => id !== currentUserId,
+            ),
+        )
+      : null;
 
-    navigation.push('ChatRoom', {
-      projectId,
-      roomId,
-    });
-  }
+  const title =
+    room?.type === 'private'
+      ? peer?.name ?? room?.name
+      : room?.name;
 
-  function openPrivate(memberId: string) {
-    const result = startPrivateChat(
-      projectId,
-      memberId
-    );
+  // Envía un mensaje al almacenamiento actual del contexto.
+  function submit() {
+    if (!room || !allowed) return;
+
+    const result = sendMessage(room.id, draft);
 
     if (result.ok) {
-      openRoom(result.roomId);
+      setDraft('');
+      setError('');
     } else {
       setError(result.message);
     }
   }
 
-  function confirmDelete() {
-    if (!deleteTarget) return;
-
-    const result = deleteGroup(deleteTarget.id);
-
-    setDeleteTarget(null);
-
-    if (!result.ok) {
-      setError(result.message);
-    }
-  }
-
-  function lastMessage(room: ChatRoom): string {
-    const match = messages
-      .filter(message => message.roomId === room.id)
-      .at(-1);
-
-    return match?.text ?? 'Comienza la conversación';
-  }
-
-  if (!project || !accessible) {
+  // Impedimos acceder a conversaciones no autorizadas.
+  if (loadStatus !== 'ready' || !allowed || !room) {
     return (
-      <View
-        style={{
-          flex: 1,
-          padding: 24,
-          backgroundColor: theme.background,
-          gap: 20,
-        }}
+      <LinearGradient
+        colors={BackgroundGradients[isDark ? 'dark' : 'light']}
+        locations={[0, 0.24, 0.6, 1]}
+        style={{ flex: 1 }}
       >
-        <Text style={{ color: theme.text }}>
-          No tienes acceso a los chats de este proyecto.
-        </Text>
+        <View style={styles.stateContainer}>
+          <ChatBackTitle
+            title="Chat"
+            onBack={() => navigation.replace('ChatsProyecto', { projectId })}
+          />
 
-        <ChatButton
-          label="Volver a Mis proyectos"
-          onPress={() =>
-            navigation.replace('MainTabs', {
-              screen: 'MisProyectos',
-            })
-          }
-        />
-      </View>
+          {loadStatus === 'loading' ? (
+            <View style={styles.stateRow}>
+              <ActivityIndicator color={theme.primary} />
+              <Text style={{ color: theme.textSecondary }}>
+                Cargando conversación...
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text accessibilityRole="alert" style={{ color: theme.text }}>
+                {loadStatus === 'error'
+                  ? loadError
+                  : 'No tienes acceso a esta conversación o ya fue eliminada.'}
+              </Text>
+              <ChatButton
+                label="Reintentar"
+                onPress={() => setReloadCount(value => value + 1)}
+              />
+              <ChatButton
+                label="Volver a chats"
+                secondary
+                onPress={() => navigation.replace('ChatsProyecto', { projectId })}
+              />
+            </>
+          )}
+        </View>
+      </LinearGradient>
     );
   }
 
   return (
-    <LinearGradient
-      colors={BackgroundGradients[isDark ? 'dark' : 'light']}
-      locations={[0, 0.24, 0.6, 1]}
+    <KeyboardAvoidingView
       style={{ flex: 1 }}
+      behavior={
+        Platform.OS === 'ios'
+          ? 'padding'
+          : undefined
+      }
     >
-      <AppScrollView
-        contentContainerStyle={styles.scroll}
+      <LinearGradient
+        colors={
+          BackgroundGradients[
+            isDark ? 'dark' : 'light'
+          ]
+        }
+        locations={[0, 0.24, 0.6, 1]}
+        style={{ flex: 1 }}
       >
-        <View style={styles.content}>
+        {/* Cabecera de la conversación */}
+        <View style={styles.header}>
+          <View style={styles.titleWithBoard}>
+            <View style={{ flex: 1 }}>
+              <ChatBackTitle
+                title={title ?? 'Chat'}
+                onBack={() =>
+                  navigation.replace('ChatsProyecto', { projectId })
+                }
+              />
+            </View>
 
-          <ChatBackTitle
-            title="Chats del proyecto"
-            onBack={() =>
-              navigation.replace('MiProyectoDetalle', {
-                id: projectId,
-              })
-            }
-          />
+            {/* El tablero solo aparece en chats grupales. */}
+            {room.type === 'group' && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Abrir tablero de ideas"
+                onPress={() =>
+                  navigation.push('Tablero', {
+                      projectId,
+                      roomId: room.id,
+                    })
+                }
+                style={[
+                  styles.boardButton,
+                  {
+                    backgroundColor: theme.primary,
+                  },
+                ]}
+              >
+                {/* Nuevo icono de presentación */}
+                <SymbolView
+                  name={{
+                    ios: 'display',
+                    android: 'present_to_all',
+                    web: 'present_to_all',
+                  }}
+                  size={29}
+                  tintColor={theme.onPrimary}
+                />
+              </Pressable>
+            )}
+          </View>
 
-          <Text
-            style={{
-              color: theme.textSecondary,
-              fontSize: 13,
-            }}
-          >
-            {project.name}
-          </Text>
-
-          {error ? (
-            <Text
-              accessibilityRole="alert"
-              style={{ color: theme.danger }}
-            >
-              {error}
-            </Text>
-          ) : null}
-
-          {/* CHATS GRUPALES */}
-
-          <Text
-            style={[
-              styles.heading,
-              { color: theme.text },
-            ]}
-          >
-            Chats grupales
-          </Text>
-
-          {isLeader && (
-            <ChatButton
-              label="+ Crear chat grupal"
-              onPress={() =>
-                navigation.push('CrearGrupo', {
-                  projectId,
-                })
-              }
+          {/* Información del chat */}
+          <View style={styles.subtitleRow}>
+            <ChatAvatar
+              name={title ?? '?'}
+              group={room.type === 'group'}
+              size={37}
             />
-          )}
 
-          {isLeader && members.length < 3 && (
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text
+                style={{
+                  color: theme.textSecondary,
+                  fontSize: 12,
+                }}
+              >
+                {room.type === 'group'
+                  ? `${room.members.length} integrantes`
+                  : 'Chat privado'}{' '}
+                · {project?.name}
+              </Text>
+            </View>
+
+            {/* Solo el líder puede administrar el grupo. */}
+            {room.type === 'group' && isLeader && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Editar grupo"
+                onPress={() =>
+                  navigation.push('CrearGrupo', {
+                      projectId,
+                      roomId,
+                    })
+                }
+                style={styles.editButton}
+              >
+                <SymbolView
+                  name={{
+                    ios: 'pencil',
+                    android: 'edit',
+                    web: 'edit',
+                  }}
+                  tintColor={theme.primary}
+                  size={22}
+                />
+              </Pressable>
+            )}
+          </View>
+        </View>
+
+        {/* Historial de mensajes */}
+        <ScrollView
+          ref={listRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.messages}
+          showsVerticalScrollIndicator={false}
+          onContentSizeChange={() =>
+            listRef.current?.scrollToEnd({
+              animated: true,
+            })
+          }
+        >
+          {roomMessages.length === 0 && (
             <Text
               style={{
                 color: theme.textSecondary,
-                fontSize: 12,
+                textAlign: 'center',
+                marginTop: 50,
               }}
             >
-              Necesitas al menos tres integrantes en el
-              proyecto para crear un grupo.
+              Todavía no hay mensajes. ¡Inicia la conversación!
             </Text>
           )}
 
-          {groups.length ? (
-            groups.map(room => (
-              <ChatPanel key={room.id}>
+          {roomMessages.map((message) => {
+            const mine =
+              message.senderId === currentUserId;
 
-                <View style={styles.groupHeader}>
+            const sender =
+              members.find(
+                (member) =>
+                  member.id === message.senderId,
+              )?.name ?? 'Integrante';
 
-                  {/* Abrir el chat y administrar el grupo
-                      son acciones distintas. */}
+            const time = new Date(
+              message.sentAt,
+            ).toLocaleTimeString('es-CO', {
+              hour: '2-digit',
+              minute: '2-digit',
+            });
 
-                  <Pressable
-                    onPress={() => openRoom(room.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Abrir grupo ${room.name}`}
-                    style={[
-                      styles.chatRow,
-                      styles.groupOpenButton,
-                    ]}
-                  >
-                    <ChatAvatar
-                      name={room.name}
-                      group
-                    />
+            return (
+              <View
+                key={message.id}
+                style={[
+                  styles.messageRow,
+                  {
+                    justifyContent: mine
+                      ? 'flex-end'
+                      : 'flex-start',
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.bubble,
+                    {
+                      backgroundColor: mine
+                        ? theme.primary
+                        : theme.card,
 
-                    <View style={{ flex: 1, gap: 5 }}>
-
-                      <Text
-                        style={[
-                          styles.chatName,
-                          { color: theme.text },
-                        ]}
-                      >
-                        {room.name}
-                      </Text>
-
-                      <Text
-                        style={{
-                          color: theme.textSecondary,
-                          fontSize: 11,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {room.members.length} integrantes · {lastMessage(room)}
-                      </Text>
-
-                    </View>
-                  </Pressable>
-
-                  {/* Solo el líder puede abrir
-                      el menú de administración. */}
-
-                  {isLeader ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Opciones del grupo ${room.name}`}
-                      accessibilityState={{
-                        expanded: openMenuId === room.id,
+                      borderColor: mine
+                        ? theme.primary
+                        : theme.border,
+                    },
+                  ]}
+                >
+                  {room.type === 'group' && !mine && (
+                    <Text
+                      style={{
+                        color: theme.primary,
+                        fontSize: 11,
+                        fontWeight: '700',
                       }}
-                      onPress={() =>
-                        setOpenMenuId(current =>
-                          current === room.id
-                            ? null
-                            : room.id
-                        )
-                      }
-                      style={[
-                        styles.menuTrigger,
-                        {
-                          backgroundColor:
-                            openMenuId === room.id
-                              ? theme.backgroundSelected
-                              : theme.cardTint,
-                        },
-                      ]}
                     >
-                      <SymbolView
-                        name={{
-                          ios: 'ellipsis',
-                          android: 'more_vert',
-                          web: 'more_vert',
-                        }}
-                        size={23}
-                        tintColor={theme.primary}
-                      />
-                    </Pressable>
-                  ) : (
-                    <SymbolView
-                      name={{
-                        ios: 'chevron.right',
-                        android: 'chevron_right',
-                        web: 'chevron_right',
-                      }}
-                      tintColor={theme.primary}
-                      size={22}
-                    />
+                      {sender}
+                    </Text>
                   )}
 
-                </View>
-
-                {/* Acciones del menú desplegable */}
-
-                {isLeader && openMenuId === room.id && (
-                  <View
-                    style={[
-                      styles.groupMenu,
-                      {
-                        backgroundColor: theme.cardTint,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Editar grupo ${room.name}`}
-                      onPress={() => {
-                        setOpenMenuId(null);
-
-                        navigation.push('CrearGrupo', {
-                          projectId,
-                          roomId: room.id,
-                        });
-                      }}
-                      style={styles.menuOption}
-                    >
-                      <SymbolView
-                        name={{
-                          ios: 'pencil',
-                          android: 'edit',
-                          web: 'edit',
-                        }}
-                        size={19}
-                        tintColor={theme.primary}
-                      />
-
-                      <Text
-                        style={[
-                          styles.menuText,
-                          { color: theme.text },
-                        ]}
-                      >
-                        Editar grupo
-                      </Text>
-                    </Pressable>
-
-                    <View
-                      style={[
-                        styles.menuDivider,
-                        { backgroundColor: theme.border },
-                      ]}
-                    />
-
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Eliminar grupo ${room.name}`}
-                      onPress={() => {
-                        setOpenMenuId(null);
-                        setDeleteTarget(room);
-                      }}
-                      style={styles.menuOption}
-                    >
-                      <SymbolView
-                        name={{
-                          ios: 'trash',
-                          android: 'delete',
-                          web: 'delete',
-                        }}
-                        size={19}
-                        tintColor={theme.danger}
-                      />
-
-                      <Text
-                        style={[
-                          styles.menuText,
-                          { color: theme.danger },
-                        ]}
-                      >
-                        Eliminar grupo
-                      </Text>
-                    </Pressable>
-
-                  </View>
-                )}
-
-              </ChatPanel>
-            ))
-          ) : (
-            <Text
-              style={{
-                color: theme.textSecondary,
-                fontSize: 13,
-              }}
-            >
-              No hay grupos visibles para ti. El líder
-              puede crear uno con al menos tres integrantes.
-            </Text>
-          )}
-
-          {/* CONVERSACIONES PRIVADAS */}
-
-          <Text
-            style={[
-              styles.heading,
-              { color: theme.text },
-            ]}
-          >
-            Conversaciones privadas
-          </Text>
-
-          {privates.length > 0 &&
-            privates.map(room => {
-              const personId = room.members.find(
-                id => id !== currentUser.id
-              );
-
-              const person = members.find(
-                member => member.id === personId
-              );
-
-              return (
-                <Pressable
-                  key={room.id}
-                  accessibilityRole="button"
-                  onPress={() => openRoom(room.id)}
-                >
-                  <ChatPanel>
-                    <View style={styles.chatRow}>
-
-                      <ChatAvatar
-                        name={person?.name ?? room.name}
-                      />
-
-                      <View style={{ flex: 1, gap: 5 }}>
-
-                        <Text
-                          style={[
-                            styles.chatName,
-                            { color: theme.text },
-                          ]}
-                        >
-                          {person?.name ?? room.name}
-                        </Text>
-
-                        <Text
-                          style={{
-                            color: theme.textSecondary,
-                            fontSize: 12,
-                          }}
-                          numberOfLines={1}
-                        >
-                          {lastMessage(room)}
-                        </Text>
-
-                      </View>
-
-                      <SymbolView
-                        name={{
-                          ios: 'chevron.right',
-                          android: 'chevron_right',
-                          web: 'chevron_right',
-                        }}
-                        tintColor={theme.primary}
-                        size={22}
-                      />
-
-                    </View>
-                  </ChatPanel>
-                </Pressable>
-              );
-            })}
-
-          {/* INTEGRANTES DEL PROYECTO */}
-
-          <Text
-            style={[
-              styles.heading,
-              { color: theme.text },
-            ]}
-          >
-            Hablar con un integrante
-          </Text>
-
-          <ChatPanel>
-            {members
-              .filter(
-                member => member.id !== currentUser.id
-              )
-              .map(member => (
-                <Pressable
-                  key={member.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Conversar con ${member.name}`}
-                  onPress={() => openPrivate(member.id)}
-                  style={styles.memberRow}
-                >
-                  <ChatAvatar
-                    name={member.name}
-                    size={42}
-                  />
-
-                  <View style={{ flex: 1, gap: 3 }}>
-
-                    <Text
-                      style={{
-                        color: theme.text,
-                        fontWeight: '600',
-                      }}
-                    >
-                      {member.name}
-                    </Text>
-
-                    <Text
-                      style={{
-                        color: theme.textSecondary,
-                        fontSize: 11,
-                      }}
-                    >
-                      {member.role}
-                    </Text>
-
-                  </View>
-
-                  <SymbolView
-                    name={{
-                      ios: 'bubble.left',
-                      android: 'chat_bubble_outline',
-                      web: 'chat_bubble_outline',
+                  <Text
+                    style={{
+                      color: mine
+                        ? theme.onPrimary
+                        : theme.text,
+                      fontSize: 14,
+                      lineHeight: 21,
                     }}
-                    tintColor={theme.primary}
-                    size={23}
-                  />
-                </Pressable>
-              ))}
-          </ChatPanel>
+                  >
+                    {message.text}
+                  </Text>
 
-        </View>
-      </AppScrollView>
+                  <Text
+                    style={{
+                      color: mine
+                        ? theme.onPrimary
+                        : theme.textSecondary,
+                      opacity: 0.78,
+                      alignSelf: 'flex-end',
+                      fontSize: 10,
+                    }}
+                  >
+                    {time}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
 
-      {/* CONFIRMACIÓN PARA ELIMINAR GRUPO */}
+        {/* Mensajes de error */}
+        {!!error && (
+          <Text
+            accessibilityRole="alert"
+            style={{
+              color: theme.danger,
+              paddingHorizontal: 20,
+            }}
+          >
+            {error}
+          </Text>
+        )}
 
-      <Modal
-        transparent
-        visible={!!deleteTarget}
-        animationType="fade"
-        onRequestClose={() => setDeleteTarget(null)}
-      >
-        <View style={styles.modalBackdrop}>
-
-          <View
+        {/* Campo para enviar mensajes */}
+        <View
+          style={[
+            styles.composer,
+            {
+              backgroundColor: theme.card,
+              borderTopColor: theme.border,
+            },
+          ]}
+        >
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            maxLength={1000}
+            multiline
+            placeholder="Escribe un mensaje..."
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Mensaje"
             style={[
-              styles.modalCard,
+              styles.input,
               {
-                backgroundColor: theme.card,
+                backgroundColor:
+                  theme.inputBackground,
                 borderColor: theme.border,
+                color: theme.text,
+              },
+            ]}
+          />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Enviar mensaje"
+            disabled={!draft.trim()}
+            onPress={submit}
+            style={[
+              styles.sendButton,
+              {
+                backgroundColor: draft.trim()
+                  ? theme.primary
+                  : theme.backgroundSelected,
               },
             ]}
           >
-            <Text
-              style={[
-                styles.heading,
-                { color: theme.text },
-              ]}
-            >
-              Eliminar grupo
-            </Text>
-
-            <Text
-              style={{
-                color: theme.textSecondary,
-                lineHeight: 22,
+            <SymbolView
+              name={{
+                ios: 'arrow.up',
+                android: 'arrow_upward',
+                web: 'arrow_upward',
               }}
-            >
-              ¿Eliminar «{deleteTarget?.name}»? Se
-              borrarán sus mensajes de demostración.
-            </Text>
-
-            <View style={styles.actions}>
-
-              <View style={{ flex: 1 }}>
-                <ChatButton
-                  label="Cancelar"
-                  secondary
-                  onPress={() => setDeleteTarget(null)}
-                />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <ChatButton
-                  label="Eliminar"
-                  onPress={confirmDelete}
-                />
-              </View>
-
-            </View>
-
-          </View>
+              size={22}
+              tintColor={
+                draft.trim()
+                  ? theme.onPrimary
+                  : theme.icon
+              }
+            />
+          </Pressable>
         </View>
-      </Modal>
-
-    </LinearGradient>
+      </LinearGradient>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    alignItems: 'center',
-    paddingBottom: 36,
-  },
-
-  content: {
+  stateContainer: {
     width: '100%',
     maxWidth: 640,
-    paddingTop: 18,
+    alignSelf: 'center',
     paddingHorizontal: 24,
+    paddingTop: 18,
     gap: 18,
   },
 
-  heading: {
-    fontWeight: '700',
-    fontSize: 18,
-  },
-
-  chatRow: {
+  stateRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
 
-  groupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-  },
-
-  groupOpenButton: {
-    flex: 1,
-    minWidth: 0,
-  },
-
-  menuTrigger: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  groupMenu: {
-    alignSelf: 'flex-end',
-    minWidth: 198,
-    padding: 6,
-    borderWidth: 1,
-    borderRadius: 16,
-    gap: 3,
-  },
-
-  menuOption: {
+  titleWithBoard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    minHeight: 42,
-    paddingHorizontal: 12,
-    borderRadius: 11,
   },
 
-  menuDivider: {
-    height: 1,
-    marginHorizontal: 8,
-  },
-
-  menuText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-
-  chatName: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-
-  memberRow: {
-    flexDirection: 'row',
+  // Botón circular del tablero colaborativo.
+  boardButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 7,
-  },
-
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    justifyContent: 'flex-end',
-  },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(10,20,45,0.5)',
     justifyContent: 'center',
-    padding: 24,
+    shadowColor: '#2454DE',
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
   },
 
-  modalCard: {
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
+  header: {
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
+    gap: 8,
+  },
+
+  subtitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+
+  editButton: {
+    padding: 9,
+  },
+
+  messages: {
+    paddingHorizontal: 18,
+    paddingVertical: 20,
+    gap: 13,
+    flexGrow: 1,
+  },
+
+  messageRow: {
+    flexDirection: 'row',
+  },
+
+  bubble: {
     borderWidth: 1,
-    padding: 22,
-    borderRadius: 24,
-    gap: 18,
+    padding: 12,
+    borderRadius: 20,
+    gap: 6,
+    maxWidth: '84%',
+  },
+
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 10,
+    borderTopWidth: 1,
+  },
+
+  input: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    maxHeight: 110,
+    fontSize: 14,
+  },
+
+  sendButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
+

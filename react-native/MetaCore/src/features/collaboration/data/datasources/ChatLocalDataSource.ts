@@ -4,7 +4,26 @@ import type { ChatMessage } from '../../domain/entities/ChatMessage';
 import type { ChatRoom } from '../../domain/entities/ChatRoom';
 import type { ChatData } from '../../domain/repositories/ChatRepository';
 
-const STORAGE_KEY = '@metacore/demo-chats-v1';
+const LEGACY_STORAGE_KEY = '@metacore/demo-chats-v1';
+const USER_STORAGE_PREFIX = '@metacore/local-chats-v2';
+
+// Sin usuario, conserva el almacenamiento antiguo hasta actualizar el repositorio.
+function storageKey(userId?: string): string {
+  if (userId === undefined) return LEGACY_STORAGE_KEY;
+  const id = userId.trim();
+  if (!id) throw new Error('Se necesita un usuario para guardar sus chats.');
+  return `${USER_STORAGE_PREFIX}/${encodeURIComponent(id)}`;
+}
+
+// Los proyectos y usuarios reales tienen identificadores numéricos en Roble.
+function belongsToRealProject(room: ChatRoom): boolean {
+  const numericId = /^[1-9]\d*$/;
+  return !room.id.startsWith('demo-')
+    && numericId.test(room.projectId)
+    && numericId.test(room.createdBy)
+    && room.members.length > 0
+    && room.members.every(id => numericId.test(id));
+}
 
 function validRoom(value: unknown): value is ChatRoom {
   if (typeof value !== 'object' || !value) return false;
@@ -34,12 +53,17 @@ function validMessage(value: unknown): value is ChatMessage {
 }
 
 export class ChatLocalDataSource {
-  async readChats(): Promise<Partial<ChatData> | null> {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+  async readChats(userId?: string): Promise<Partial<ChatData> | null> {
+    const raw = await AsyncStorage.getItem(storageKey(userId));
 
     if (!raw) return null;
 
-    const data: unknown = JSON.parse(raw);
+    let data: unknown;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return null;
+    }
 
     if (typeof data !== 'object' || !data) return null;
 
@@ -48,29 +72,34 @@ export class ChatLocalDataSource {
       messages?: unknown;
     };
 
-    const result: Partial<ChatData> = {};
+    const ownerId = userId?.trim();
+    const rooms = Array.isArray(saved.rooms)
+      ? saved.rooms.filter(validRoom).filter(room =>
+          belongsToRealProject(room) &&
+          (!ownerId || room.members.includes(ownerId))
+        )
+      : [];
+    const roomIds = new Set(rooms.map(room => room.id));
+    const messages = Array.isArray(saved.messages)
+      ? saved.messages.filter(validMessage).filter(message => roomIds.has(message.roomId))
+      : [];
 
-    if (
-      Array.isArray(saved.rooms) &&
-      saved.rooms.every(validRoom)
-    ) {
-      result.rooms = saved.rooms;
-    }
-
-    if (
-      Array.isArray(saved.messages) &&
-      saved.messages.every(validMessage)
-    ) {
-      result.messages = saved.messages;
-    }
-
-    return result;
+    return { rooms, messages };
   }
 
-  async writeChats(data: ChatData): Promise<void> {
+  async writeChats(data: ChatData, userId?: string): Promise<void> {
+    const ownerId = userId?.trim();
+    const rooms = ownerId
+      ? data.rooms.filter(room =>
+          belongsToRealProject(room) && room.members.includes(ownerId)
+        )
+      : data.rooms;
+    const roomIds = new Set(rooms.map(room => room.id));
+    const messages = data.messages.filter(message => roomIds.has(message.roomId));
+
     await AsyncStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(data)
+      storageKey(userId),
+      JSON.stringify({ rooms, messages })
     );
   }
 }
