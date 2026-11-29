@@ -10,10 +10,7 @@ import type {
 type RegistroRoble = Record<string, unknown>;
 
 export class SolicitudRemoteDataSource {
-
   constructor(private readonly roble: RobleApiClient) {}
-
-  // Convertir valores de Roble.
 
   private texto(valor: unknown): string {
     return typeof valor === 'string' ? valor.trim() : '';
@@ -52,8 +49,6 @@ export class SolicitudRemoteDataSource {
     throw new Error(`Estado no reconocido: ${estado}`);
   }
 
-  // Obtener identificadores únicos.
-
   private obtenerIds(
     registros: RegistroRoble[],
     campo: string
@@ -67,22 +62,17 @@ export class SolicitudRemoteDataSource {
     ];
   }
 
-  // Consultar registros por identificador.
-
   private async consultarPorIds(
     tabla: string,
     campo: string,
     ids: number[]
   ): Promise<RegistroRoble[]> {
-
     const resultados = await Promise.all(
       ids.map(id => this.roble.read(tabla, { [campo]: id }))
     );
 
     return resultados.flat();
   }
-
-  // Transformar registros de Roble en solicitudes.
 
   private mapearSolicitud(
     registro: RegistroRoble,
@@ -91,7 +81,6 @@ export class SolicitudRemoteDataSource {
     proyectoRoles: RegistroRoble[],
     roles: RegistroRoble[]
   ): Solicitud {
-
     const robleId = this.texto(registro['_id']);
     const idSolicitud = this.entero(registro['id_solicitud']);
     const idProyecto = this.entero(registro['id_proyecto']);
@@ -105,7 +94,9 @@ export class SolicitudRemoteDataSource {
       idUsuario === null ||
       idProyectoRol === null
     ) {
-      throw new Error('La solicitud contiene identificadores inválidos.');
+      throw new Error(
+        'La solicitud contiene identificadores inválidos.'
+      );
     }
 
     const proyecto = proyectos.find(
@@ -158,7 +149,17 @@ export class SolicitudRemoteDataSource {
         this.texto(lider?.['nombre_usuario']) || 'Líder no disponible',
 
       nombreSolicitante:
-        this.texto(solicitante?.['nombre_usuario']) || 'Usuario no disponible',
+        this.texto(solicitante?.['nombre_usuario']) ||
+        'Usuario no disponible',
+
+      correoSolicitante:
+        this.texto(solicitante?.['correo_institucional']),
+
+      carreraSolicitante:
+        this.texto(solicitante?.['carrera']),
+
+      semestreSolicitante:
+        this.entero(solicitante?.['semestre']),
 
       nombreRol:
         this.texto(rol?.['nombre_rol']) || 'Rol no disponible',
@@ -170,30 +171,21 @@ export class SolicitudRemoteDataSource {
     };
   }
 
-  // Consultar solicitudes enviadas.
-
   async obtenerSolicitudesEnviadas(
     idUsuario: number
   ): Promise<Solicitud[]> {
-
     return (await this.obtenerSolicitudes(idUsuario)).enviadas;
   }
-
-  // Consultar solicitudes recibidas.
 
   async obtenerSolicitudesRecibidas(
     idUsuario: number
   ): Promise<Solicitud[]> {
-
     return (await this.obtenerSolicitudes(idUsuario)).recibidas;
   }
-
-  // Consultar todas las solicitudes del usuario.
 
   async obtenerSolicitudes(
     idUsuario: number
   ): Promise<ListadoSolicitudes> {
-
     const [registrosEnviados, proyectosPropios] = await Promise.all([
       this.roble.read('solicitudes', { id_usuario: idUsuario }),
       this.roble.read('proyecto', { id_creador: idUsuario }),
@@ -275,10 +267,7 @@ export class SolicitudRemoteDataSource {
     };
   }
 
-  // Generar identificador del integrante.
-
   private async obtenerSiguienteIdIntegrante(): Promise<number> {
-
     const integrantes = await this.roble.read('integrantes');
 
     let mayorId = 0;
@@ -287,7 +276,9 @@ export class SolicitudRemoteDataSource {
       const id = this.entero(integrante['id_usuario_integrante']);
 
       if (id === null) {
-        throw new Error('Existe un identificador de integrante inválido.');
+        throw new Error(
+          'Existe un identificador de integrante inválido.'
+        );
       }
 
       mayorId = Math.max(mayorId, id);
@@ -302,16 +293,11 @@ export class SolicitudRemoteDataSource {
     return siguienteId;
   }
 
-  // Aceptar o rechazar una solicitud.
-
   async responderSolicitud(
     robleId: string,
     idUsuario: number,
     decision: DecisionSolicitud
   ): Promise<void> {
-
-    // Verificar sesión.
-
     const idAutenticador = this.roble.currentUserId();
 
     if (!idAutenticador) {
@@ -326,10 +312,10 @@ export class SolicitudRemoteDataSource {
       usuarios.length !== 1 ||
       this.entero(usuarios[0]['id_usuario']) !== idUsuario
     ) {
-      throw new Error('El usuario no corresponde a la sesión activa.');
+      throw new Error(
+        'El usuario no corresponde a la sesión activa.'
+      );
     }
-
-    // Consultar solicitud.
 
     const solicitud = await this.roble.getById(
       'solicitudes',
@@ -350,8 +336,6 @@ export class SolicitudRemoteDataSource {
       throw new Error('La solicitud no tiene un proyecto válido.');
     }
 
-    // Verificar que el usuario sea el líder.
-
     const proyectos = await this.roble.read('proyecto', {
       id_proyecto: idProyecto,
     });
@@ -360,13 +344,14 @@ export class SolicitudRemoteDataSource {
       proyectos.length !== 1 ||
       this.entero(proyectos[0]['id_creador']) !== idUsuario
     ) {
-      throw new Error('Solo el líder puede responder esta solicitud.');
+      throw new Error(
+        'Solo el líder puede responder esta solicitud.'
+      );
     }
 
     // Rechazar solicitud.
 
     if (decision === 'rechazado') {
-
       await this.roble.update('solicitudes', robleId, {
         estado: 'rechazado',
         fecha_respuesta: new Date().toISOString(),
@@ -392,15 +377,15 @@ export class SolicitudRemoteDataSource {
       throw new Error('La solicitud contiene datos inválidos.');
     }
 
-    // Consultar rol del proyecto.
-
     const proyectoRoles = await this.roble.read('proyecto_roles', {
       id_proyecto_rol: idProyectoRol,
       id_proyecto: idProyecto,
     });
 
     if (proyectoRoles.length !== 1) {
-      throw new Error('No se encontró el rol asociado al proyecto.');
+      throw new Error(
+        'No se encontró el rol asociado al proyecto.'
+      );
     }
 
     const proyectoRol = proyectoRoles[0];
@@ -416,13 +401,9 @@ export class SolicitudRemoteDataSource {
       throw new Error('El rol contiene datos inválidos.');
     }
 
-    // Consultar integrantes actuales del proyecto.
-
     const integrantes = await this.roble.read('integrantes', {
       id_proyecto: idProyecto,
     });
-
-    // Verificar que el solicitante no sea integrante.
 
     const integranteExistente = integrantes.some(
       integrante =>
@@ -433,7 +414,7 @@ export class SolicitudRemoteDataSource {
       throw new Error('Este usuario ya pertenece al proyecto.');
     }
 
-    // Calcular cupos disponibles, igual que en Flutter.
+    // Calcular cupos sin modificar proyecto_roles.
 
     const integrantesConEseRol = integrantes.filter(
       integrante =>
@@ -447,13 +428,10 @@ export class SolicitudRemoteDataSource {
       throw new Error('El cupo para este rol ya está completo.');
     }
 
-    // Registrar integrante y actualizar solicitud.
-
     let integranteCreadoId: string | null = null;
     let etapa = 'Generar identificador';
 
     try {
-
       const idIntegrante =
         await this.obtenerSiguienteIdIntegrante();
 
@@ -469,7 +447,9 @@ export class SolicitudRemoteDataSource {
       integranteCreadoId = this.texto(integrante['_id']);
 
       if (!integranteCreadoId) {
-        throw new Error('No se pudo confirmar la creación del integrante.');
+        throw new Error(
+          'No se pudo confirmar la creación del integrante.'
+        );
       }
 
       etapa = 'Actualizar solicitud';
@@ -482,15 +462,10 @@ export class SolicitudRemoteDataSource {
       console.log('Solicitud aceptada correctamente.');
 
     } catch (error) {
-
       console.error(`Error en ${etapa}:`, error);
 
-      // Intentar revertir la inserción si falla la respuesta.
-
       if (integranteCreadoId) {
-
         try {
-
           const solicitudActual = await this.roble.getById(
             'solicitudes',
             robleId
@@ -510,7 +485,6 @@ export class SolicitudRemoteDataSource {
           );
 
         } catch (errorReversion) {
-
           console.error('Error de reversión:', errorReversion);
 
           throw new Error(

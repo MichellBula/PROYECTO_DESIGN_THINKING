@@ -3,24 +3,23 @@ import {
   ProjectTag,
 } from '@/features/projects/presentation/components/ProjectUI';
 
+import SolicitudDetalle from '../components/SolicitudDetalle';
+
 import type {
-  RootStackParamList,
-} from '@/navigation/types';
+  DecisionSolicitud,
+  Solicitud,
+} from '../../domain/entities/Solicitud';
+
+import type { RootStackParamList } from '@/navigation/types';
 
 import { BackgroundGradients } from '@/theme/theme';
-
-import {
-  useTheme,
-  useThemeSettings,
-} from '@/theme/useTheme';
+import { useTheme, useThemeSettings } from '@/theme/useTheme';
 
 import { useNavigation } from '@react-navigation/native';
-
-import type {
-  NativeStackNavigationProp,
-} from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -32,20 +31,20 @@ import {
   View,
 } from 'react-native';
 
-import {
-  useSolicitudesViewModel,
-} from '../viewmodels/useSolicitudesViewModel';
+import { useSolicitudesViewModel } from '../viewmodels/useSolicitudesViewModel';
 
 export default function SolicitudesScreen() {
-
   const navigation =
-    useNavigation<
-      NativeStackNavigationProp<RootStackParamList>
-    >();
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const theme = useTheme();
-
   const { isDark } = useThemeSettings();
+
+  const [seleccionada, setSeleccionada] =
+    useState<Solicitud | null>(null);
+
+  const [respuestaSolicitada, setRespuestaSolicitada] =
+    useState(false);
 
   const {
     tab,
@@ -60,22 +59,77 @@ export default function SolicitudesScreen() {
     responderSolicitud,
   } = useSolicitudesViewModel();
 
-  const procesando = procesandoId !== null;
+  // Mostrar solamente solicitudes recibidas pendientes.
+  // Las enviadas conservan todos sus estados.
+
+  const solicitudesVisibles =
+    tab === 'recibidas'
+      ? solicitudes.filter(
+          solicitud => solicitud.estado === 'pendiente'
+        )
+      : solicitudes;
+
+  const solicitudActual = seleccionada
+    ? solicitudes.find(
+        solicitud => solicitud.robleId === seleccionada.robleId
+      )
+    : undefined;
+
+  const solicitudDetalle = solicitudActual ?? seleccionada;
+
+  const mensajeDetalle =
+    respuestaSolicitada ? mensaje ?? '' : '';
+
+  const errorDetalle =
+    (respuestaSolicitada ? errorRespuesta : '') ||
+    error ||
+    '';
+
+  const ocupado = procesandoId !== null || cargando;
+
+  const puedeResponder =
+    tab === 'recibidas' &&
+    solicitudActual?.estado === 'pendiente' &&
+    !ocupado &&
+    !error &&
+    !mensajeDetalle &&
+    !(respuestaSolicitada && errorRespuesta);
+
+  function abrirDetalle(solicitud: Solicitud) {
+    if (ocupado) return;
+
+    setRespuestaSolicitada(false);
+    setSeleccionada(solicitud);
+  }
+
+  function cerrarDetalle() {
+    if (ocupado) return;
+
+    setSeleccionada(null);
+    setRespuestaSolicitada(false);
+    refrescar();
+  }
+
+  function responder(decision: DecisionSolicitud) {
+    if (!solicitudActual || !puedeResponder) return;
+
+    setRespuestaSolicitada(true);
+
+    void responderSolicitud(
+      solicitudActual.robleId,
+      decision
+    );
+  }
 
   return (
     <LinearGradient
-      colors={
-        BackgroundGradients[
-          isDark ? 'dark' : 'light'
-        ]
-      }
+      colors={BackgroundGradients[isDark ? 'dark' : 'light']}
       locations={[0, 0.24, 0.6, 1]}
       style={styles.root}
     >
-
       <ScrollView
-        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={cargando}
@@ -85,506 +139,271 @@ export default function SolicitudesScreen() {
           />
         }
       >
-
-        {/* TÍTULO */}
-
-        <Text
-          style={[
-            styles.title,
-            { color: theme.text },
-          ]}
-        >
+        <Text style={[styles.title, { color: theme.text }]}>
           Solicitudes
         </Text>
 
-        {/* PESTAÑAS */}
+        {/* Pestañas */}
 
         <View style={styles.tabs}>
-
-          {(['enviadas', 'recibidas'] as const).map(
-            value => (
-
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{
-                  selected: tab === value,
-                  disabled: procesando,
+          {(['enviadas', 'recibidas'] as const).map(value => (
+            <Pressable
+              key={value}
+              disabled={procesandoId !== null}
+              accessibilityRole="button"
+              accessibilityState={{
+                selected: tab === value,
+              }}
+              onPress={() => setTab(value)}
+              style={[
+                styles.tab,
+                {
+                  backgroundColor:
+                    tab === value
+                      ? theme.primary
+                      : theme.card,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color:
+                    tab === value
+                      ? theme.onPrimary
+                      : theme.textSecondary,
+                  fontSize: 12,
                 }}
-                disabled={procesando}
-                onPress={() => setTab(value)}
-                style={[
-                  styles.tab,
-                  {
-                    backgroundColor:
-                      tab === value
-                        ? theme.primary
-                        : theme.card,
-                  },
-                ]}
               >
-
-                <Text
-                  style={[
-                    styles.tabText,
-                    {
-                      color:
-                        tab === value
-                          ? theme.onPrimary
-                          : theme.textSecondary,
-                    },
-                  ]}
-                >
-                  Solicitudes {value}
-                </Text>
-
-              </Pressable>
-
-            )
-          )}
-
+                Solicitudes {value}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
-        {/* MENSAJE DE RESPUESTA EXITOSA */}
+        {/* Mensajes */}
 
-        {!!mensaje && (
-
+        {!!mensaje && !seleccionada && (
           <ProjectPanel>
-
             <Text
               accessibilityRole="alert"
-              style={[
-                styles.message,
-                { color: theme.primary },
-              ]}
+              style={{
+                color: theme.primary,
+                fontWeight: '600',
+              }}
             >
               {mensaje}
             </Text>
-
           </ProjectPanel>
-
         )}
 
-        {/* ERROR AL RESPONDER SOLICITUD */}
-
-        {!!errorRespuesta && (
-
+        {!!errorRespuesta && !seleccionada && (
           <ProjectPanel>
-
             <Text
               accessibilityRole="alert"
-              style={[
-                styles.message,
-                { color: theme.danger },
-              ]}
+              style={{ color: theme.danger }}
             >
               {errorRespuesta}
             </Text>
-
           </ProjectPanel>
-
         )}
 
-        {/* ESTADO DE CARGA */}
+        {/* Listado de solicitudes */}
 
         {cargando ? (
-
           <ProjectPanel>
-
             <View style={styles.loading}>
-
               <ActivityIndicator
                 size="large"
                 color={theme.primary}
               />
 
-              <Text
-                style={{
-                  color: theme.textSecondary,
-                }}
-              >
+              <Text style={{ color: theme.textSecondary }}>
                 Cargando solicitudes...
               </Text>
-
             </View>
-
           </ProjectPanel>
-
         ) : error ? (
-
-          /* ESTADO DE ERROR */
-
           <ProjectPanel>
-
-            <Text
-              style={[
-                styles.message,
-                { color: theme.danger },
-              ]}
-            >
-              No fue posible cargar las solicitudes.
-            </Text>
-
-            <Text
-              style={[
-                styles.description,
-                { color: theme.textSecondary },
-              ]}
-            >
+            <Text style={{ color: theme.danger }}>
               {error}
             </Text>
 
             <Pressable
               onPress={refrescar}
-              disabled={procesando}
               style={[
-                styles.retryButton,
-                {
-                  backgroundColor: theme.primary,
-                  opacity: procesando ? 0.5 : 1,
-                },
+                styles.button,
+                { backgroundColor: theme.primary },
               ]}
             >
-
-              <Text
-                style={[
-                  styles.buttonText,
-                  { color: theme.onPrimary },
-                ]}
-              >
+              <Text style={{ color: theme.onPrimary }}>
                 Volver a intentar
               </Text>
-
             </Pressable>
-
           </ProjectPanel>
-
-        ) : solicitudes.length === 0 ? (
-
-          /* SIN SOLICITUDES */
-
+        ) : solicitudesVisibles.length === 0 ? (
           <ProjectPanel>
-
             <Text
-              style={[
-                styles.message,
-                { color: theme.text },
-              ]}
+              style={{
+                color: theme.text,
+                fontWeight: '600',
+              }}
             >
-              No tienes solicitudes {tab}.
+              {tab === 'recibidas'
+                ? 'No tienes solicitudes pendientes.'
+                : 'No tienes solicitudes enviadas.'}
             </Text>
 
-            <Text
-              style={[
-                styles.description,
-                { color: theme.textSecondary },
-              ]}
-            >
-              {tab === 'enviadas'
-                ? 'Las solicitudes que envíes aparecerán aquí.'
-                : 'Las postulaciones a tus proyectos aparecerán aquí.'}
+            <Text style={{ color: theme.textSecondary }}>
+              {tab === 'recibidas'
+                ? 'Las nuevas postulaciones a tus proyectos aparecerán aquí.'
+                : 'Las solicitudes que envíes aparecerán aquí.'}
             </Text>
-
           </ProjectPanel>
-
         ) : (
+          solicitudesVisibles.map(solicitud => {
+            const estado =
+              solicitud.estado === 'aceptado'
+                ? 'Aceptada'
+                : solicitud.estado === 'rechazado'
+                  ? 'Rechazada'
+                  : 'Pendiente';
 
-          /* SOLICITUDES REALES DE ROBLE */
-
-          solicitudes.map(solicitud => (
-
-            <ProjectPanel key={solicitud.robleId}>
-
-              {/* NOMBRE DEL PROYECTO */}
-
-              <Text
-                style={[
-                  styles.projectName,
-                  { color: theme.text },
-                ]}
-              >
-                {solicitud.nombreProyecto}
-              </Text>
-
-              {/* LÍDER O SOLICITANTE */}
-
-              <Text
-                style={[
-                  styles.userInfo,
-                  { color: theme.textSecondary },
-                ]}
-              >
-                {tab === 'enviadas'
-                  ? `Líder: ${solicitud.nombreLider}`
-                  : `Solicitante: ${solicitud.nombreSolicitante}`}
-              </Text>
-
-              {/* ROL SOLICITADO */}
-
-              <Text
-                style={[
-                  styles.roleInfo,
-                  { color: theme.textSecondary },
-                ]}
-              >
-                Rol deseado: {solicitud.nombreRol}
-              </Text>
-
-              {/* ESTADO */}
-
-              <ProjectTag
-                label={`Estado: ${
-                  solicitud.estado === 'aceptado'
-                    ? 'aceptada'
-                    : solicitud.estado === 'rechazado'
-                      ? 'rechazada'
-                      : 'pendiente'
-                }`}
-              />
-
-              {/* FECHA DE ENVÍO */}
-
-              {!!solicitud.fechaEnviada && (
-
+            return (
+              <ProjectPanel key={solicitud.robleId}>
                 <Text
-                  style={[
-                    styles.date,
-                    { color: theme.textSecondary },
-                  ]}
+                  style={{
+                    color: theme.text,
+                    fontSize: 17,
+                    fontWeight: '700',
+                  }}
                 >
-                  Fecha de envío:{' '}
-                  {solicitud.fechaEnviada.slice(0, 10)}
+                  {solicitud.nombreProyecto}
                 </Text>
 
-              )}
-
-              {/* FECHA DE RESPUESTA */}
-
-              {!!solicitud.fechaRespuesta && (
-
-                <Text
-                  style={[
-                    styles.date,
-                    { color: theme.textSecondary },
-                  ]}
-                >
-                  Fecha de respuesta:{' '}
-                  {solicitud.fechaRespuesta.slice(0, 10)}
+                <Text style={{ color: theme.textSecondary }}>
+                  {tab === 'enviadas'
+                    ? `Líder: ${solicitud.nombreLider}`
+                    : `Solicitante: ${solicitud.nombreSolicitante}`}
                 </Text>
 
-              )}
+                <Text style={{ color: theme.textSecondary }}>
+                  Rol solicitado: {solicitud.nombreRol}
+                </Text>
 
-              {/* SOLICITUDES RECIBIDAS */}
+                <ProjectTag label={`Estado: ${estado}`} />
 
-              {tab === 'recibidas' && (
-
-                <>
-
-                  {/* COMENTARIO */}
-
+                {!!solicitud.fechaEnviada && (
                   <Text
+                    style={{
+                      color: theme.textSecondary,
+                      fontSize: 12,
+                    }}
+                  >
+                    Enviada:{' '}
+                    {solicitud.fechaEnviada.slice(0, 10)}
+                  </Text>
+                )}
+
+                {!!solicitud.fechaRespuesta && (
+                  <Text
+                    style={{
+                      color: theme.textSecondary,
+                      fontSize: 12,
+                    }}
+                  >
+                    Respondida:{' '}
+                    {solicitud.fechaRespuesta.slice(0, 10)}
+                  </Text>
+                )}
+
+                {tab === 'recibidas' && (
+                  <Pressable
+                    disabled={ocupado}
+                    accessibilityRole="button"
+                    onPress={() => abrirDetalle(solicitud)}
                     style={[
-                      styles.description,
-                      { color: theme.textSecondary },
+                      styles.button,
+                      {
+                        backgroundColor: theme.primary,
+                        opacity: ocupado ? 0.5 : 1,
+                      },
                     ]}
                   >
-                    {solicitud.comentario ||
-                      'El usuario no agregó un comentario.'}
-                  </Text>
-
-                  {/* RESPONDER SOLICITUD */}
-
-                  {solicitud.estado === 'pendiente' && (
-
-                    <View style={styles.actions}>
-
-                      {/* BOTÓN RECHAZAR */}
-
-                      <Pressable
-                        onPress={() =>
-                          responderSolicitud(
-                            solicitud.robleId,
-                            'rechazado'
-                          )
-                        }
-                        disabled={procesando}
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled: procesando,
-                          busy:
-                            procesandoId ===
-                            solicitud.robleId,
-                        }}
-                        style={[
-                          styles.action,
-                          {
-                            borderColor: theme.border,
-                            opacity: procesando
-                              ? 0.5
-                              : 1,
-                          },
-                        ]}
-                      >
-
-                        <Text
-                          style={{
-                            color: theme.danger,
-                          }}
-                        >
-                          Rechazar
-                        </Text>
-
-                      </Pressable>
-
-                      {/* BOTÓN ACEPTAR */}
-
-                      <Pressable
-                        onPress={() =>
-                          responderSolicitud(
-                            solicitud.robleId,
-                            'aceptado'
-                          )
-                        }
-                        disabled={procesando}
-                        accessibilityRole="button"
-                        accessibilityState={{
-                          disabled: procesando,
-                          busy:
-                            procesandoId ===
-                            solicitud.robleId,
-                        }}
-                        style={[
-                          styles.action,
-                          {
-                            backgroundColor:
-                              theme.primary,
-
-                            opacity: procesando
-                              ? 0.5
-                              : 1,
-                          },
-                        ]}
-                      >
-
-                        <Text
-                          style={{
-                            color: theme.onPrimary,
-                          }}
-                        >
-                          Aceptar
-                        </Text>
-
-                      </Pressable>
-
-                    </View>
-
-                  )}
-
-                  {/* INDICADOR DE PROCESAMIENTO */}
-
-                  {procesandoId === solicitud.robleId && (
-
-                    <View style={styles.processing}>
-
-                      <ActivityIndicator
-                        size="small"
-                        color={theme.primary}
-                      />
-
-                      <Text
-                        style={[
-                          styles.userInfo,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
-                        Procesando solicitud...
-                      </Text>
-
-                    </View>
-
-                  )}
-
-                </>
-
-              )}
-
-            </ProjectPanel>
-
-          ))
-
+                    <Text
+                      style={{
+                        color: theme.onPrimary,
+                        fontWeight: '600',
+                      }}
+                    >
+                      Ver solicitud
+                    </Text>
+                  </Pressable>
+                )}
+              </ProjectPanel>
+            );
+          })
         )}
 
-        {/* ACTUALIZAR SOLICITUDES */}
+        {/* Actualizar solicitudes */}
 
         {!cargando && !error && (
-
           <Pressable
             onPress={refrescar}
-            disabled={procesando}
+            disabled={procesandoId !== null}
             accessibilityRole="button"
             style={[
-              styles.refreshButton,
+              styles.button,
               {
                 backgroundColor: theme.card,
+                borderWidth: 1,
                 borderColor: theme.border,
-                opacity: procesando ? 0.5 : 1,
               },
             ]}
           >
-
             <Text
-              style={[
-                styles.buttonText,
-                { color: theme.primary },
-              ]}
+              style={{
+                color: theme.primary,
+                fontWeight: '600',
+              }}
             >
               Actualizar solicitudes
             </Text>
-
           </Pressable>
-
         )}
 
-        {/* EXPLORAR PROYECTOS */}
-
         <Pressable
-          disabled={procesando}
+          disabled={procesandoId !== null}
           onPress={() =>
             navigation.navigate('MainTabs', {
               screen: 'Buscar',
             })
           }
-          style={[
-            styles.backLink,
-            {
-              opacity: procesando ? 0.5 : 1,
-            },
-          ]}
+          style={styles.backLink}
         >
-
-          <Text
-            style={{
-              color: theme.primary,
-            }}
-          >
+          <Text style={{ color: theme.primary }}>
             Explorar proyectos
           </Text>
-
         </Pressable>
-
       </ScrollView>
 
+      {/* Formulario de detalle */}
+
+      {solicitudDetalle && (
+        <SolicitudDetalle
+          solicitud={solicitudDetalle}
+          procesando={ocupado}
+          error={errorDetalle}
+          mensaje={mensajeDetalle}
+          puedeResponder={puedeResponder}
+          onCerrar={cerrarDetalle}
+          onResponder={responder}
+        />
+      )}
     </LinearGradient>
   );
 }
 
-// ======================================================
-// ESTILOS ESPECÍFICOS DE LA PANTALLA
-// Los colores se obtienen del tema global.
-// ======================================================
-
 const styles = StyleSheet.create({
-
   root: {
     flex: 1,
   },
@@ -617,83 +436,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  tabText: {
-    fontSize: 12,
-  },
-
-  projectName: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-
-  userInfo: {
-    fontSize: 12,
-  },
-
-  roleInfo: {
-    fontSize: 13,
-  },
-
-  date: {
-    fontSize: 11,
-  },
-
-  description: {
-    lineHeight: 20,
-  },
-
-  message: {
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-
-  buttonText: {
-    fontWeight: '600',
-  },
-
-  actions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-
-  action: {
-    flex: 1,
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loading: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 24,
-    gap: 14,
-  },
-
-  processing: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    gap: 10,
-  },
-
-  retryButton: {
+  button: {
     minHeight: 44,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  refreshButton: {
-    minHeight: 44,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 12,
   },
 
   backLink: {
@@ -701,4 +449,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
+  loading: {
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+  },
 });
