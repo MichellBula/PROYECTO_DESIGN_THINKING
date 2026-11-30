@@ -1,6 +1,7 @@
 import type {
   NavigatorScreenParams,
 } from '@react-navigation/native';
+import type { ProjectMember } from '@/features/collaboration/domain/entities/ProjectMember';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -33,6 +34,8 @@ export type RootStackParamList = {
 
   ChatsProyecto: {
     projectId: string;
+    projectName?: string;
+    projectMembers?: ProjectMember[];
   };
 
   CrearGrupo: {

@@ -1,4 +1,4 @@
-import type { Comentario, RegistroComentario } from "../../domain/entities/comentario";
+import type { Comentario, RegistroComentario } from "../../domain/entities/Comentario";
 import type { ComentarioRepository } from "../../domain/repositories/ComentarioRepository";
 import type { ComentarioRemoteDatasource } from "../datasources/ComentarioRemoteDatasource";
 import { ComentarioModel } from "../models/ComentarioModel";

@@ -1,4 +1,4 @@
-import type { Avance, RegistroAvance } from "../entities/avance";
+import type { Avance, RegistroAvance } from "../entities/Avance";
 
 export interface AvanceRepository {
   createAvance(avance: Avance): Promise<RegistroAvance>;

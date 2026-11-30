@@ -1,7 +1,7 @@
-﻿import { AppScrollView } from '@/core/components/ui/app-scroll-view';
+import { AppScrollView } from '@/core/components/ui/app-scroll-view';
 import { ChatAvatar, ChatBackTitle, ChatButton, ChatPanel } from '@/features/collaboration/presentation/components/ChatUI';
 import { useCollaboration } from '@/features/collaboration/presentation/context/CollaborationContext';
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
+import { useChatRefresh } from '../hooks/useChatRefresh';
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,8 +19,8 @@ export default function GroupEditorScreen() {
   const { projectId, roomId } = route.params;
   const theme = useTheme();
   const { isDark } = useThemeSettings();
-  const { projects, currentUser } = useDemoProjects();
-  const { rooms, membersFor, createGroup, updateGroup } = useCollaboration();
+  const { loading, error: loadError } = useChatRefresh(projectId);
+  const { projects, currentUser, pending, rooms, membersFor, createGroup, updateGroup } = useCollaboration();
   const project = projects.find(item => item.id === projectId);
   const editRoom = roomId ? rooms.find(item => item.id === roomId && item.projectId === projectId && item.type === 'group') : null;
   const isLeader = !!project && project.leaderId === currentUser.id;
@@ -51,11 +51,11 @@ export default function GroupEditorScreen() {
       : [...current, id]);
   }
 
-  function saveGroup() {
-    if (!project) return;
-    const result = editRoom
+  async function saveGroup() {
+    if (!project || loading || loadError || pending) return;
+    const result = await (editRoom
       ? updateGroup(editRoom.id, name, selected)
-      : createGroup(project.id, name, selected);
+      : createGroup(project.id, name, selected));
     if (!result.ok) {
       setError(result.message);
       return;
@@ -68,7 +68,7 @@ export default function GroupEditorScreen() {
       <View style={{ flex: 1, justifyContent: 'center', gap: 20,
         padding: 24, backgroundColor: theme.background }}>
         <Text style={{ color: theme.text }}>
-          {isLeader ? 'El grupo solicitado no existe.' : 'Solo el líder del proyecto puede crear o editar grupos.'}
+          {loading ? 'Cargando integrantes…' : loadError || (isLeader ? 'El grupo solicitado no existe.' : 'Solo el líder del proyecto puede crear o editar grupos.')}
         </Text>
         <ChatButton label="Volver a chats" onPress={() => navigation.replace('ChatsProyecto', { projectId })} />
       </View>
@@ -145,14 +145,14 @@ export default function GroupEditorScreen() {
               Este proyecto aún no tiene suficientes integrantes. Debes contar con al menos 2 personas además del líder.
             </Text>
           )}
-          {!!error && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error}</Text>}
+          {(error || loadError) && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{error || loadError}</Text>}
           <View style={styles.actions}>
             <View style={{ flex: 1 }}>
               <ChatButton label="Cancelar" secondary onPress={() => navigation.goBack()} />
             </View>
             <View style={{ flex: 1 }}>
               <ChatButton label={editRoom ? 'Guardar cambios' : 'Crear grupo'} onPress={saveGroup}
-                disabled={selected.length < 2 || members.length < 3 || name.trim().length < 3} />
+                disabled={loading || !!loadError || pending || selected.length < 2 || members.length < 3 || name.trim().length < 3} />
             </View>
           </View>
         </View>

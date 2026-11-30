@@ -83,9 +83,6 @@ export default function MiProyectoDetalleScreen() {
   const [mostrarParticipantes, setMostrarParticipantes] =
     useState(false);
 
-  const [mensajeChats, setMensajeChats] =
-    useState(false);
-
   const proyecto = vm.proyecto;
 
   // ======================================================
@@ -487,21 +484,6 @@ export default function MiProyectoDetalleScreen() {
                   </ProjectPanel>
                 )}
 
-                {/* MENSAJE TEMPORAL DE CHATS */}
-
-                {mensajeChats && (
-                  <ProjectPanel>
-                    <Text
-                      style={{
-                        color: theme.textSecondary,
-                        lineHeight: 22,
-                      }}
-                    >
-                      Pendiente de conectar los chats
-                      con los proyectos reales.
-                    </Text>
-                  </ProjectPanel>
-                )}
               </>
             )}
           </View>
@@ -515,7 +497,15 @@ export default function MiProyectoDetalleScreen() {
           accessibilityRole="button"
           accessibilityLabel="Abrir chats del proyecto"
           onPress={() =>
-            setMensajeChats(valor => !valor)
+            navigation.push('ChatsProyecto', {
+              projectId: String(proyecto.idProyecto),
+              projectName: proyecto.nombre,
+              projectMembers: proyecto.integrantes.map(integrante => ({
+                id: String(integrante.idUsuario),
+                name: integrante.nombre,
+                role: integrante.rol,
+              })),
+            })
           }
           style={[
             styles.fab,

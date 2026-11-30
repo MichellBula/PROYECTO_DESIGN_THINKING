@@ -1,4 +1,4 @@
-import { Avance, type RegistroAvance } from "../../domain/entities/avance";
+import { Avance, type RegistroAvance } from "../../domain/entities/Avance";
 
 export class AvanceModel extends Avance {
   static fromEntity(avance: Avance): AvanceModel {

@@ -6,4 +6,5 @@ export type ChatRoom = {
   members: string[];
   createdBy: string;
   createdAt: string;
+  lastMessage?: string;
 };

@@ -1,7 +1,7 @@
 import type { RobleApiClient } from "roble-client";
 
-import type { RegistroAvance } from "../../domain/entities/avance";
 import { AvanceModel } from "../models/AvanceModel";
+import { RegistroAvance } from "../../domain/entities/Avance";
 
 // No convertir null o "" en 0: se comporta como int.tryParse de Dart.
 function convertirEntero(valor: unknown): number | null {

@@ -1,5 +1,3 @@
-import { boardRepository } from '@/core/di/appContainer';
-
 import {
   changeZoom,
   duplicateElement,
@@ -19,7 +17,7 @@ import { BoardToolbar } from '@/features/board/presentation/components/BoardTool
 import { useBoardViewModel } from '@/features/board/presentation/viewmodels/useBoardViewModel';
 
 import { useCollaboration } from '@/features/collaboration/presentation/context/CollaborationContext';
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
+import { useChatRefresh } from '@/features/collaboration/presentation/hooks/useChatRefresh';
 
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
@@ -61,8 +59,8 @@ const { projectId, roomId } = route.params;
 
   const theme = useTheme();
   const { isDark } = useThemeSettings();
-  const { currentUser, projects } = useDemoProjects();
-  const { rooms, canAccessProject } = useCollaboration();
+  const { loading: loadingChat, error: chatError } = useChatRefresh(projectId);
+  const { boardRepository, currentUser, projects, rooms, canAccessProject } = useCollaboration();
 
   const room = rooms.find(
     item => item.id === roomId && item.projectId === projectId
@@ -343,8 +341,8 @@ const { projectId, roomId } = route.params;
             textAlign: 'center',
           }}
         >
-          Este tablero existe solo para los integrantes del
-          chat grupal.
+          {loadingChat ? 'Cargando grupo…' : chatError ||
+            'Este tablero existe solo para los integrantes del chat grupal.'}
         </Text>
 
         <Pressable

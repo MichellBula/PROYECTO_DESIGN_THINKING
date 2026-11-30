@@ -12,7 +12,7 @@ import {
   type ChatRoom,
 } from '@/features/collaboration/presentation/context/CollaborationContext';
 
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
+import { useChatRefresh } from '../hooks/useChatRefresh';
 
 import type { RootStackParamList } from '@/navigation/types';
 
@@ -55,14 +55,17 @@ export default function ProjectChatsScreen() {
       RouteProp<RootStackParamList, 'ChatsProyecto'>
     >();
 
-  const { projectId } = route.params;
+  const { projectId, projectName, projectMembers } = route.params;
 
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
-  const { projects, currentUser } = useDemoProjects();
+  const { loading, error: loadError } = useChatRefresh(projectId, undefined, projectName, projectMembers);
 
   const {
+    projects,
+    currentUser,
+    pending,
     visibleRooms,
     membersFor,
     messages,
@@ -75,6 +78,7 @@ export default function ProjectChatsScreen() {
 
   const [deleteTarget, setDeleteTarget] =
     useState<ChatRoom | null>(null);
+  const [deleteError, setDeleteError] = useState('');
 
   // Solo se muestra un menú desplegable de grupo a la vez.
   const [openMenuId, setOpenMenuId] =
@@ -116,8 +120,10 @@ export default function ProjectChatsScreen() {
     });
   }
 
-  function openPrivate(memberId: string) {
-    const result = startPrivateChat(
+  async function openPrivate(memberId: string) {
+    if (loading || pending || loadError) return;
+    setError('');
+    const result = await startPrivateChat(
       projectId,
       memberId
     );
@@ -129,16 +135,21 @@ export default function ProjectChatsScreen() {
     }
   }
 
-  function confirmDelete() {
-    if (!deleteTarget) return;
-
-    const result = deleteGroup(deleteTarget.id);
-
-    setDeleteTarget(null);
-
-    if (!result.ok) {
-      setError(result.message);
+  async function confirmDelete() {
+    if (!deleteTarget || pending) return;
+    setDeleteError('');
+    const result = await deleteGroup(deleteTarget.id);
+    if (result.ok) {
+      setDeleteTarget(null);
+    } else {
+      setDeleteError(result.message);
     }
+  }
+
+  function closeDelete() {
+    if (pending) return;
+    setDeleteTarget(null);
+    setDeleteError('');
   }
 
   function lastMessage(room: ChatRoom): string {
@@ -146,7 +157,7 @@ export default function ProjectChatsScreen() {
       .filter(message => message.roomId === room.id)
       .at(-1);
 
-    return match?.text ?? 'Comienza la conversación';
+    return room.lastMessage ?? match?.text ?? 'Comienza la conversación';
   }
 
   if (!project || !accessible) {
@@ -160,7 +171,7 @@ export default function ProjectChatsScreen() {
         }}
       >
         <Text style={{ color: theme.text }}>
-          No tienes acceso a los chats de este proyecto.
+          {loading ? 'Cargando chats…' : loadError || 'No tienes acceso a los chats de este proyecto.'}
         </Text>
 
         <ChatButton
@@ -204,12 +215,12 @@ export default function ProjectChatsScreen() {
             {project.name}
           </Text>
 
-          {error ? (
+          {error || loadError || loading ? (
             <Text
               accessibilityRole="alert"
               style={{ color: theme.danger }}
             >
-              {error}
+              {error || loadError || 'Cargando chats…'}
             </Text>
           ) : null}
 
@@ -589,7 +600,7 @@ export default function ProjectChatsScreen() {
         transparent
         visible={!!deleteTarget}
         animationType="fade"
-        onRequestClose={() => setDeleteTarget(null)}
+        onRequestClose={closeDelete}
       >
         <View style={styles.modalBackdrop}>
 
@@ -617,9 +628,14 @@ export default function ProjectChatsScreen() {
                 lineHeight: 22,
               }}
             >
-              ¿Eliminar «{deleteTarget?.name}»? Se
-              borrarán sus mensajes de demostración.
+              ¿Desactivar «{deleteTarget?.name}»? Sus integrantes dejarán de tener acceso.
             </Text>
+
+            {!!deleteError && (
+              <Text accessibilityRole="alert" style={{ color: theme.danger }}>
+                {deleteError}
+              </Text>
+            )}
 
             <View style={styles.actions}>
 
@@ -627,7 +643,8 @@ export default function ProjectChatsScreen() {
                 <ChatButton
                   label="Cancelar"
                   secondary
-                  onPress={() => setDeleteTarget(null)}
+                  onPress={closeDelete}
+                  disabled={pending}
                 />
               </View>
 
@@ -635,6 +652,7 @@ export default function ProjectChatsScreen() {
                 <ChatButton
                   label="Eliminar"
                   onPress={confirmDelete}
+                  disabled={pending}
                 />
               </View>
 

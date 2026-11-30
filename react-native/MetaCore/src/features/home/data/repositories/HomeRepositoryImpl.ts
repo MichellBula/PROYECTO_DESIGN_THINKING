@@ -8,7 +8,7 @@ import type { HomeRepository } from '../../domain/repositories/HomeRepository';
 import { HomeRemoteDataSource } from '../datasources/HomeRemoteDataSource';
 
 import { toId } from '../models/homeMappers';
-import { Comentario } from '@/features/comentario/domain/entities/comentario';
+import { Comentario } from '@/features/comentario/domain/entities/Comentario';
 
 export class HomeRepositoryImpl implements HomeRepository {
 

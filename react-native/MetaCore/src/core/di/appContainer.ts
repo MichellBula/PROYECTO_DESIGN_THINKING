@@ -25,7 +25,7 @@ import { BuscarRepositoryImpl } from '@/features/buscar/data/repositories/Buscar
 import { BoardRepositoryImpl } from '@/features/board/data/repositories/BoardRepositoryImpl';
 
 // Collaboration
-import { ChatLocalDataSource } from '@/features/collaboration/data/datasources/ChatLocalDataSource';
+import { ChatRemoteDataSource } from '@/features/collaboration/data/datasources/ChatRemoteDataSource';
 import { ChatRepositoryImpl } from '@/features/collaboration/data/repositories/ChatRepositoryImpl';
 
 // Projects
@@ -135,7 +135,10 @@ appContainer.register(
 
 // CHATS
 
-const chatDataSource = new ChatLocalDataSource();
+const chatDataSource = new ChatRemoteDataSource(
+  RobleClient.instance,
+  process.env.EXPO_PUBLIC_ROBLE_CHAT_ENABLED === 'true'
+);
 
 appContainer.register(
   TOKENS.ChatRepository,

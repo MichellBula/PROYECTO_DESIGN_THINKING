@@ -1,4 +1,4 @@
-import type { Comentario, RegistroComentario } from "../entities/comentario";
+import type { Comentario, RegistroComentario } from "../entities/Comentario";
 
 // Contrato del dominio; no conoce los detalles de la API.
 export interface ComentarioRepository {

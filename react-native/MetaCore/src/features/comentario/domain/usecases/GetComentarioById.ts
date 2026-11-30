@@ -1,4 +1,4 @@
-import type { RegistroComentario } from "../entities/comentario";
+import type { RegistroComentario } from "../entities/Comentario";
 import type { ComentarioRepository } from "../repositories/ComentarioRepository";
 
 export class GetComentarioById {

@@ -1,535 +1,248 @@
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
-
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PropsWithChildren,
-} from 'react';
-
+import { useAuth } from '@/features/auth/presentation/hooks/useAuth';
 import type { BoardRepository } from '@/features/board/domain/repositories/BoardRepository';
+import type { MisProyectosRepository } from '@/features/projects/domain/repositories/MisProyectosRepository';
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
 
 import type { ChatMessage } from '../../domain/entities/ChatMessage';
 import type { ChatRoom } from '../../domain/entities/ChatRoom';
 import type { ProjectMember } from '../../domain/entities/ProjectMember';
 import type { ChatRepository } from '../../domain/repositories/ChatRepository';
-
 import { validateGroupMembers } from '../../domain/services/ChatRules';
-
-import { initialMessages, initialRooms } from '../../data/demo-chats';
-import { getProjectMembers } from '../../data/demo-members';
+import { ChatLocalDataSource } from '../../data/datasources/ChatLocalDataSource';
 
 export type { ChatMessage } from '../../domain/entities/ChatMessage';
 export type { ChatRoom } from '../../domain/entities/ChatRoom';
 
-type Result =
-  | { ok: true; roomId: string }
-  | { ok: false; message: string };
-
-type DeleteResult =
-  | { ok: true }
-  | { ok: false; message: string };
-
-type CollaborationValue = {
-  rooms: ChatRoom[];
-  messages: ChatMessage[];
-
-  membersFor: (projectId: string) => ProjectMember[];
-
-  canAccessProject: (projectId: string) => boolean;
-
-  visibleRooms: (projectId: string) => ChatRoom[];
-
-  startPrivateChat: (
-    projectId: string,
-    memberId: string
-  ) => Result;
-
-  createGroup: (
-    projectId: string,
-    name: string,
-    selectedIds: string[]
-  ) => Result;
-
-  updateGroup: (
-    roomId: string,
-    name: string,
-    selectedIds: string[]
-  ) => Result;
-
-  deleteGroup: (roomId: string) => DeleteResult;
-
-  sendMessage: (
-    roomId: string,
-    text: string
-  ) => DeleteResult;
-};
-
+type Project = { id: string; name: string; leaderId: string; members: ProjectMember[] };
+type Result<T extends object = object> = ({ ok: true } & T) | { ok: false; message: string };
 type Props = PropsWithChildren<{
+  demo?: boolean;
   chatRepository: ChatRepository;
   boardRepository: BoardRepository;
+  projectRepository: MisProyectosRepository;
 }>;
 
-const CollaborationContext =
-  createContext<CollaborationValue | null>(null);
-
-function newId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : 'No se pudo completar la operación de chat.';
 }
 
-export function CollaborationProvider({
-  children,
-  chatRepository,
-  boardRepository,
-}: Props) {
-  const {
-    projects,
-    applications,
-    currentUser,
-  } = useDemoProjects();
-
-  const [rooms, setRooms] =
-    useState<ChatRoom[]>(initialRooms);
-
-  const [messages, setMessages] =
-    useState<ChatMessage[]>(initialMessages);
-
-  const roomsRef = useRef(rooms);
-  const [loaded, setLoaded] = useState(false);
-
-  function setRoomsSafe(next: ChatRoom[]) {
-    roomsRef.current = next;
-    setRooms(next);
-  }
-
-  // ======================================================
-  // RECUPERAR CONVERSACIONES
-  // ======================================================
-
-  useEffect(() => {
-    let mounted = true;
-
-    void (async () => {
-      try {
-        const saved = await chatRepository.readChats();
-
-        if (saved && mounted) {
-          if (saved.rooms) {
-            setRoomsSafe(saved.rooms);
-          }
-
-          if (saved.messages) {
-            setMessages(saved.messages);
-          }
-        }
-      } catch (error) {
-        console.warn(
-          'No se pudieron recuperar los chats:',
-          error
-        );
-      } finally {
-        if (mounted) setLoaded(true);
-      }
-    })();
-
-    return () => {
-      mounted = false;
-    };
-  }, [chatRepository]);
-
-  // ======================================================
-  // GUARDAR CONVERSACIONES
-  // ======================================================
-
-  useEffect(() => {
-    if (!loaded) return;
-
-    void chatRepository
-      .writeChats({ rooms, messages })
-      .catch(error =>
-        console.warn(
-          'No se pudieron guardar los chats:',
-          error
-        )
-      );
-  }, [rooms, messages, loaded, chatRepository]);
-
-  // ======================================================
-  // INTEGRANTES Y PERMISOS
-  // ======================================================
-
-  function membersFor(projectId: string): ProjectMember[] {
-    const project = projects.find(
-      item => item.id === projectId
-    );
-
-    if (!project) return [];
-
-    return getProjectMembers(
-      project,
-      applications,
-      currentUser
-    );
-  }
-
-  function canAccessProject(projectId: string): boolean {
-    return membersFor(projectId).some(
-      member => member.id === currentUser.id
-    );
-  }
-
-  function visibleRooms(projectId: string): ChatRoom[] {
-    if (!canAccessProject(projectId)) return [];
-
-    return rooms.filter(
-      room =>
-        room.projectId === projectId &&
-        room.members.includes(currentUser.id)
-    );
-  }
-
-  // ======================================================
-  // CHAT PRIVADO
-  // ======================================================
-
-  function startPrivateChat(
-    projectId: string,
-    memberId: string
-  ): Result {
-    const members = membersFor(projectId);
-
-    if (!members.some(m => m.id === currentUser.id)) {
-      return {
-        ok: false,
-        message: 'No perteneces a este proyecto.',
-      };
-    }
-
-    if (
-      memberId === currentUser.id ||
-      !members.some(m => m.id === memberId)
-    ) {
-      return {
-        ok: false,
-        message: 'Selecciona otro integrante del proyecto.',
-      };
-    }
-
-    const existing = roomsRef.current.find(
-      room =>
-        room.projectId === projectId &&
-        room.type === 'private' &&
-        room.members.length === 2 &&
-        room.members.includes(memberId) &&
-        room.members.includes(currentUser.id)
-    );
-
-    if (existing) {
-      return {
-        ok: true,
-        roomId: existing.id,
-      };
-    }
-
-    const person = members.find(
-      m => m.id === memberId
-    )!;
-
-    const room: ChatRoom = {
-      id: newId('private'),
-      projectId,
-      type: 'private',
-      name: person.name,
-      members: [currentUser.id, memberId],
-      createdBy: currentUser.id,
-      createdAt: new Date().toISOString(),
-    };
-
-    setRoomsSafe([...roomsRef.current, room]);
-
-    return {
-      ok: true,
-      roomId: room.id,
-    };
-  }
-
-  // ======================================================
-  // VALIDAR GRUPO
-  // ======================================================
-
-  function validateGroup(
-    projectId: string,
-    name: string,
-    selectedIds: string[]
-  ):
-    | { ok: true; members: string[] }
-    | { ok: false; message: string } {
-
-    const project = projects.find(
-      item => item.id === projectId
-    );
-
-    if (!project) {
-      return {
-        ok: false,
-        message: 'Proyecto no encontrado.',
-      };
-    }
-
-    if (project.leaderId !== currentUser.id) {
-      return {
-        ok: false,
-        message:
-          'Solo el líder del proyecto puede administrar grupos.',
-      };
-    }
-
-    if (
-      name.trim().length < 3 ||
-      name.trim().length > 60
-    ) {
-      return {
-        ok: false,
-        message:
-          'El nombre debe tener entre 3 y 60 caracteres.',
-      };
-    }
-
-    const validated = validateGroupMembers(
-      project.leaderId,
-      membersFor(projectId).map(member => member.id),
-      selectedIds
-    );
-
-    if (!validated.ok) return validated;
-
-    return {
-      ok: true,
-      members: validated.memberIds,
-    };
-  }
-
-  // ======================================================
-  // CREAR GRUPO
-  // ======================================================
-
-  function createGroup(
-    projectId: string,
-    name: string,
-    selectedIds: string[]
-  ): Result {
-    const validated = validateGroup(
-      projectId,
-      name,
-      selectedIds
-    );
-
-    if (!validated.ok) return validated;
-
-    const room: ChatRoom = {
-      id: newId('group'),
-      projectId,
-      type: 'group',
-      name: name.trim(),
-      members: validated.members,
-      createdBy: currentUser.id,
-      createdAt: new Date().toISOString(),
-    };
-
-    setRoomsSafe([...roomsRef.current, room]);
-
-    return {
-      ok: true,
-      roomId: room.id,
-    };
-  }
-
-  // ======================================================
-  // EDITAR GRUPO
-  // ======================================================
-
-  function updateGroup(
-    roomId: string,
-    name: string,
-    selectedIds: string[]
-  ): Result {
-    const room = roomsRef.current.find(
-      item => item.id === roomId
-    );
-
-    if (!room || room.type !== 'group') {
-      return {
-        ok: false,
-        message: 'Grupo no encontrado.',
-      };
-    }
-
-    const validated = validateGroup(
-      room.projectId,
-      name,
-      selectedIds
-    );
-
-    if (!validated.ok) return validated;
-
-    setRoomsSafe(
-      roomsRef.current.map(item =>
-        item.id !== roomId
-          ? item
-          : {
-              ...item,
-              name: name.trim(),
-              members: validated.members,
-            }
-      )
-    );
-
-    return {
-      ok: true,
-      roomId,
-    };
-  }
-
-  // ======================================================
-  // ELIMINAR GRUPO
-  // ======================================================
-
-  function deleteGroup(roomId: string): DeleteResult {
-    const room = roomsRef.current.find(
-      item => item.id === roomId
-    );
-
-    const project = projects.find(
-      item => item.id === room?.projectId
-    );
-
-    if (
-      !room ||
-      room.type !== 'group' ||
-      project?.leaderId !== currentUser.id
-    ) {
-      return {
-        ok: false,
-        message: 'Solo el líder puede eliminar este grupo.',
-      };
-    }
-
-    setRoomsSafe(
-      roomsRef.current.filter(
-        item => item.id !== roomId
-      )
-    );
-
-    setMessages(current =>
-      current.filter(
-        message => message.roomId !== roomId
-      )
-    );
-
-    void boardRepository
-      .removeBoard(room.projectId, room.id)
-      .catch(error =>
-        console.warn(
-          'No se pudo eliminar el tablero del grupo:',
-          error
-        )
-      );
-
-    return { ok: true };
-  }
-
-  // ======================================================
-  // ENVIAR MENSAJE
-  // ======================================================
-
-  function sendMessage(
-    roomId: string,
-    text: string
-  ): DeleteResult {
-    const room = roomsRef.current.find(
-      item => item.id === roomId
-    );
-
-    if (
-      !room ||
-      !room.members.includes(currentUser.id) ||
-      !canAccessProject(room.projectId)
-    ) {
-      return {
-        ok: false,
-        message: 'No tienes acceso a esta conversación.',
-      };
-    }
-
-    const content = text.trim();
-
-    if (!content || content.length > 1000) {
-      return {
-        ok: false,
-        message:
-          'El mensaje debe tener entre 1 y 1000 caracteres.',
-      };
-    }
-
-    setMessages(current => [
-      ...current,
-      {
-        id: newId('message'),
-        roomId,
-        senderId: currentUser.id,
-        text: content,
-        sentAt: new Date().toISOString(),
-      },
+const CollaborationContext = createContext<ReturnType<typeof useChatState> | null>(null);
+
+export function CollaborationProvider(props: Props) {
+  const { usuarioAutenticado, perfilUsuario } = useAuth();
+  const profile = perfilUsuario?.idAutenticador === usuarioAutenticado?.userId ? perfilUsuario : null;
+  const currentUser = {
+    id: usuarioAutenticado && profile ? String(profile.idUsuario) : props.demo ? 'demo-user' : '',
+    name: profile?.nombreUsuario ?? usuarioAutenticado?.name ?? 'Tú',
+  };
+  return <SessionChats key={JSON.stringify([usuarioAutenticado?.userId, currentUser.id])}
+    {...props} currentUser={currentUser} />;
+}
+
+function SessionChats({ children, ...props }: Props & { currentUser: { id: string; name: string } }) {
+  const [local] = useState(() => props.demo ? new ChatLocalDataSource(props.currentUser) : null);
+  const value = useChatState({
+    ...props,
+    chatRepository: local ?? props.chatRepository,
+    boardRepository: local ?? props.boardRepository,
+    local,
+  });
+  return <CollaborationContext.Provider value={value}>{children}</CollaborationContext.Provider>;
+}
+
+function useChatState({ chatRepository, boardRepository, projectRepository, currentUser, local }: Omit<Props, 'children'> & {
+  currentUser: { id: string; name: string };
+  local: ChatLocalDataSource | null;
+}) {
+  const userId = currentUser.id;
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [rooms, setRooms] = useState<ChatRoom[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [participants, setParticipants] = useState<Record<string, ProjectMember[]>>({});
+  const [pending, setPending] = useState(false);
+  const active = useRef(false);
+  const busy = useRef(false);
+  const revision = useRef(0);
+  const reads = useRef(new Map<string, symbol>());
+  const messageTokens = useRef(new Map<string, string>());
+  const messageProjects = useRef(new Map<string, string>());
+
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  // Discard a read if a newer read or a mutation superseded it.
+  const refresh = useCallback(async (projectId: string, roomId?: string, projectName?: string, projectMembers?: ProjectMember[]): Promise<Result> => {
+    if (!userId) return { ok: false, message: 'Inicia sesión para usar los chats.' };
+    if (busy.current) return { ok: true };
+    const key = projectId;
+    const request = Symbol();
+    reads.current.set(key, request);
+    const version = revision.current;
+    const valid = () => active.current && revision.current === version && reads.current.get(key) === request;
+    const replaceProject = (project?: Project) => setProjects(items => [
+      ...items.filter(item => item.id !== projectId), ...(project ? [project] : []),
     ]);
+    let projectLoaded = false;
+    try {
+      const project = local
+        ? local.project(projectId, projectName, projectMembers)
+        : await loadRemoteProject(projectRepository, projectId);
+      if (!project.members.some(member => member.id === userId)) {
+        throw new Error('No perteneces a este proyecto.');
+      }
+      if (!valid()) return { ok: true };
+      projectLoaded = true;
+      replaceProject(project);
+      const visible = (await chatRepository.listRooms(projectId))
+        .filter(room => room.members.includes(userId));
+      if (!valid()) return { ok: true };
+      const visibleIds = new Set(visible.map(room => room.id));
+      setRooms(items => [...items.filter(item => item.projectId !== projectId), ...visible]);
+      setMessages(items => items.filter(message => !messageProjects.current.has(message.roomId) ||
+        messageProjects.current.get(message.roomId) !== projectId || visibleIds.has(message.roomId)));
+      if (roomId) {
+        if (!visibleIds.has(roomId)) throw new Error('No tienes acceso a esta conversación.');
+        const [history, members] = await Promise.all([
+          chatRepository.listMessages(roomId),
+          chatRepository.listParticipants(roomId),
+        ]);
+        if (valid()) {
+          messageProjects.current.set(roomId, projectId);
+          setMessages(items => [...items.filter(item => item.roomId !== roomId), ...history]);
+          setParticipants(items => ({ ...items, [roomId]: members }));
+        }
+      }
+      return { ok: true };
+    } catch (error) {
+      if (!valid()) return { ok: true };
+      if (!projectLoaded) replaceProject();
+      setMessages(items => items.filter(item => messageProjects.current.get(item.roomId) !== projectId));
+      setRooms(items => items.filter(item => item.projectId !== projectId));
+      return { ok: false, message: describe(error) };
+    } finally {
+      if (reads.current.get(key) === request) reads.current.delete(key);
+    }
+  }, [chatRepository, local, projectRepository, userId]);
 
-    return { ok: true };
+  const membersFor = (projectId: string) => projects.find(project => project.id === projectId)?.members ?? [];
+  const canAccessProject = (projectId: string) => membersFor(projectId).some(member => member.id === userId);
+  const visibleRooms = (projectId: string) => rooms.filter(room =>
+    room.projectId === projectId && room.members.includes(userId) && canAccessProject(projectId));
+
+  async function mutate<T extends object>(operation: () => Promise<T>): Promise<Result<T>> {
+    if (!userId || !active.current) return { ok: false, message: 'Inicia sesión para usar los chats.' };
+    if (busy.current) return { ok: false, message: 'Hay una operación de chat en curso.' };
+    busy.current = true;
+    revision.current++;
+    setPending(true);
+    try {
+      const result = await operation();
+      return active.current ? { ok: true, ...result } : { ok: false, message: 'La sesión cambió.' };
+    } catch (error) {
+      return { ok: false, message: describe(error) };
+    } finally {
+      busy.current = false;
+      if (active.current) setPending(false);
+    }
   }
 
-  // ======================================================
-  // CONTEXTO
-  // ======================================================
+  function saveRoom(room: ChatRoom) {
+    if (!room.members.includes(userId)) throw new Error('Roble no confirmó tu membresía.');
+    if (active.current) setRooms(items => [...items.filter(item => item.id !== room.id), room]);
+    return { roomId: room.id };
+  }
 
-  const value = useMemo<CollaborationValue>(
-    () => ({
-      rooms,
-      messages,
-      membersFor,
-      canAccessProject,
-      visibleRooms,
-      startPrivateChat,
-      createGroup,
-      updateGroup,
-      deleteGroup,
-      sendMessage,
+  function groupMembers(projectId: string, name: string, selected: string[]) {
+    if (projects.find(project => project.id === projectId)?.leaderId !== userId) {
+      throw new Error('Solo el líder del proyecto puede administrar grupos.');
+    }
+    if (name.trim().length < 3 || name.trim().length > 60) {
+      throw new Error('El nombre debe tener entre 3 y 60 caracteres.');
+    }
+    const result = validateGroupMembers(userId, membersFor(projectId).map(member => member.id), selected);
+    if (!result.ok) throw new Error(result.message);
+    return result.memberIds;
+  }
+
+  function group(roomId: string) {
+    const room = rooms.find(item => item.id === roomId && item.type === 'group');
+    if (!room) throw new Error('Grupo no encontrado.');
+    return room;
+  }
+
+  return {
+    demo: !!local, boardRepository,
+    projects, currentUser, rooms, messages, participants, refresh, pending, membersFor, canAccessProject, visibleRooms,
+    startPrivateChat: (projectId: string, memberId: string) => mutate(async () => {
+      if (!canAccessProject(projectId) || memberId === userId ||
+        !membersFor(projectId).some(member => member.id === memberId)) {
+        throw new Error('Selecciona otro integrante del proyecto.');
+      }
+      return saveRoom(await chatRepository.openPrivate(projectId, memberId));
     }),
-    [
-      rooms,
-      messages,
-      projects,
-      applications,
-      currentUser,
-      boardRepository,
-    ]
-  );
+    createGroup: (projectId: string, name: string, selected: string[]) => mutate(async () =>
+      saveRoom(await chatRepository.createGroup(projectId, name.trim(), groupMembers(projectId, name, selected)))),
+    updateGroup: (roomId: string, name: string, selected: string[]) => mutate(async () => {
+      const room = group(roomId);
+      return saveRoom(await chatRepository.updateGroup(roomId, name.trim(), groupMembers(room.projectId, name, selected)));
+    }),
+    deleteGroup: (roomId: string) => mutate(async () => {
+      const room = group(roomId);
+      if (projects.find(project => project.id === room.projectId)?.leaderId !== userId) {
+        throw new Error('Solo el líder del proyecto puede eliminar grupos.');
+      }
+      await chatRepository.deactivateGroup(roomId);
+      if (active.current) {
+        setRooms(items => items.filter(item => item.id !== roomId));
+        setMessages(items => items.filter(item => item.roomId !== roomId));
+        void boardRepository.removeBoard(room.projectId, roomId).catch(error =>
+          console.warn('No se pudo limpiar la copia local del tablero.', error));
+      }
+      return {};
+    }),
+    sendMessage: (roomId: string, draft: string) => mutate(async () => {
+      const room = rooms.find(item => item.id === roomId);
+      if (!room || !visibleRooms(room.projectId).some(item => item.id === roomId)) {
+        throw new Error('No tienes acceso a esta conversación.');
+      }
+      const content = draft.trim();
+      if (!content || content.length > 1000) throw new Error('El mensaje debe tener entre 1 y 1000 caracteres.');
+      // Retain the server token when delivery is uncertain so a retry confirms the same message.
+      const key = JSON.stringify([roomId, content]);
+      const token = messageTokens.current.get(key) ?? await chatRepository.prepareMessage(roomId, content);
+      if (!active.current) throw new Error('La sesión cambió.');
+      messageTokens.current.set(key, token);
+      const message = await chatRepository.sendMessage(roomId, token);
+      if (message.senderId !== userId || message.text !== content) throw new Error('Roble devolvió un mensaje inválido.');
+      messageTokens.current.delete(key);
+      if (active.current) {
+        messageProjects.current.set(roomId, room.projectId);
+        setMessages(items => [...items.filter(item => item.id !== message.id), message]);
+        setRooms(items => items.map(item => item.id === roomId ? { ...item, lastMessage: message.text } : item));
+      }
+      return {};
+    }),
+  };
+}
 
-  return (
-    <CollaborationContext.Provider value={value}>
-      {loaded ? children : null}
-    </CollaborationContext.Provider>
-  );
+async function loadRemoteProject(repository: MisProyectosRepository, projectId: string): Promise<Project> {
+  const numericId = Number(projectId);
+  if (!Number.isSafeInteger(numericId) || numericId <= 0 || String(numericId) !== projectId) {
+    throw new Error('Identificador de proyecto inválido.');
+  }
+  const remote = await repository.obtenerProyecto(numericId);
+  return {
+    id: projectId, name: remote.nombre, leaderId: String(remote.idCreador),
+    members: remote.integrantes.map(member => ({
+      id: String(member.idUsuario), name: member.nombre, role: member.rol,
+    })),
+  };
 }
 
 export function useCollaboration() {
   const context = useContext(CollaborationContext);
-
-  if (!context) {
-    throw new Error(
-      'CollaborationProvider debe envolver las pantallas de chats.'
-    );
-  }
-
+  if (!context) throw new Error('CollaborationProvider debe envolver las pantallas de chats.');
   return context;
 }
