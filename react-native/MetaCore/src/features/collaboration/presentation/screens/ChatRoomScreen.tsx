@@ -1,4 +1,4 @@
-﻿
+
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
@@ -21,7 +21,7 @@ import {
 import { BackgroundGradients } from '@/theme/theme';
 import { useTheme, useThemeSettings } from '@/theme/useTheme';
 
-import { useDemoProjects } from '@/features/projects/presentation/context/ProjectsContext';
+import { useChatRefresh } from '../hooks/useChatRefresh';
 
 import {
     ChatAvatar,
@@ -39,12 +39,15 @@ export default function ConversationScreen() {
   const theme = useTheme();
   const { isDark } = useThemeSettings();
 
-  const { projects, currentUser } = useDemoProjects();
+  const { loading, error: loadError } = useChatRefresh(projectId, roomId);
 
   const {
+    projects,
+    currentUser,
+    pending,
     rooms,
     messages,
-    membersFor,
+    participants,
     sendMessage,
     canAccessProject,
   } = useCollaboration();
@@ -72,9 +75,7 @@ export default function ConversationScreen() {
     room.members.includes(currentUser.id) &&
     canAccessProject(projectId);
 
-  const members = project
-    ? membersFor(project.id)
-    : [];
+  const members = participants[roomId] ?? [];
 
   // Ordenamos los mensajes de la conversación.
   const roomMessages = useMemo(
@@ -106,14 +107,12 @@ export default function ConversationScreen() {
       ? peer?.name ?? room?.name
       : room?.name;
 
-  // Envía un mensaje mediante el contexto local.
-  function submit() {
-    if (!room) return;
-
-    const result = sendMessage(room.id, draft);
+  async function submit() {
+    if (!room || loading || loadError || pending) return;
+    const result = await sendMessage(room.id, draft);
 
     if (result.ok) {
-      setDraft('');
+      setDraft(current => current === draft ? '' : current);
       setError('');
     } else {
       setError(result.message);
@@ -132,7 +131,7 @@ export default function ConversationScreen() {
         }}
       >
         <Text style={{ color: theme.text }}>
-          No tienes acceso a esta conversación o ya fue eliminada.
+          {loading ? 'Cargando conversación…' : loadError || 'No tienes acceso a esta conversación o ya fue eliminada.'}
         </Text>
 
         <ChatButton
@@ -366,7 +365,7 @@ export default function ConversationScreen() {
         </ScrollView>
 
         {/* Mensajes de error */}
-        {!!error && (
+        {(error || loadError || loading) && (
           <Text
             accessibilityRole="alert"
             style={{
@@ -374,7 +373,7 @@ export default function ConversationScreen() {
               paddingHorizontal: 20,
             }}
           >
-            {error}
+            {error || loadError || 'Cargando mensajes…'}
           </Text>
         )}
 
@@ -410,7 +409,7 @@ export default function ConversationScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Enviar mensaje"
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || loading || !!loadError || pending}
             onPress={submit}
             style={[
               styles.sendButton,

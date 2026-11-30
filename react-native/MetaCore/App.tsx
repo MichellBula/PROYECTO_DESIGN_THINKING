@@ -164,7 +164,9 @@ function AppProviders() {
     >
       <DemoProjectsProvider repository={projectRepository}>
         <CollaborationProvider
+          demo
           chatRepository={chatRepository}
+          projectRepository={container.resolve(TOKENS.MisProyectosRepository)}
           boardRepository={boardRepository}
         >
           <AppSession />

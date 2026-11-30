@@ -3,7 +3,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   ActivityIndicator,
@@ -76,29 +76,32 @@ export default function CrearProyectoScreen() {
   const [options, setOptions] = useState<ProjectOptions | null>(null);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
-
-  const loadOptions = useCallback(async () => {
-    setOptionsLoading(true);
-    setOptionsError(null);
-
-    try {
-      const result = await loadProjectOptions();
-      setOptions(result);
-    } catch (caught) {
-      setOptions(null);
-      setOptionsError(
-        caught instanceof Error
-          ? caught.message
-          : 'No fue posible cargar las opciones de Roble.'
-      );
-    } finally {
-      setOptionsLoading(false);
-    }
-  }, []);
+  const [optionsVersion, setOptionsVersion] = useState(0);
 
   useEffect(() => {
-    void loadOptions();
-  }, [loadOptions]);
+    let active = true;
+
+    void loadProjectOptions()
+      .then(result => {
+        if (active) setOptions(result);
+      })
+      .catch(caught => {
+        if (!active) return;
+        setOptions(null);
+        setOptionsError(
+          caught instanceof Error
+            ? caught.message
+            : 'No fue posible cargar las opciones de Roble.'
+        );
+      })
+      .finally(() => {
+        if (active) setOptionsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [optionsVersion]);
 
   return (
     <LinearGradient
@@ -253,7 +256,11 @@ export default function CrearProyectoScreen() {
                 {optionsError ?? 'No se encontraron opciones para crear proyectos.'}
               </Text>
               <Pressable
-                onPress={() => { void loadOptions(); }}
+                onPress={() => {
+                  setOptionsLoading(true);
+                  setOptionsError(null);
+                  setOptionsVersion(version => version + 1);
+                }}
                 style={[styles.retryButton, { backgroundColor: theme.primary }]}
               >
                 <Text style={[styles.primaryText, { color: theme.onPrimary }]}>

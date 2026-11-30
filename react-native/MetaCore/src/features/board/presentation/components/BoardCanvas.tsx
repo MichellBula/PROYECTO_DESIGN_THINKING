@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, Pattern, Polygon, Rect, Text as SvgText, TSpan } from 'react-native-svg';
 import {
@@ -88,14 +88,18 @@ export function BoardCanvas({ elements, onCommit, tool, color, brushSize, viewpo
   const interactionRef = useRef<Interaction | null>(null);
   const latest = useRef({ elements, onCommit, tool, color, brushSize, viewport,
     onViewportChange, selectedId, onSelect, onTextRequest, dimensions });
-  latest.current = { elements, onCommit, tool, color, brushSize, viewport,
-    onViewportChange, selectedId, onSelect, onTextRequest, dimensions };
+  useLayoutEffect(() => {
+    latest.current = { elements, onCommit, tool, color, brushSize, viewport,
+      onViewportChange, selectedId, onSelect, onTextRequest, dimensions };
+  }, [elements, onCommit, tool, color, brushSize, viewport,
+    onViewportChange, selectedId, onSelect, onTextRequest, dimensions]);
 
   function updateDraft(next: BoardElement | null) {
     draftRef.current = next;
     setDraft(next);
   }
 
+  // eslint-disable-next-line react-hooks/refs -- PanResponder registra callbacks; las refs se leen durante los gestos.
   const responder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,

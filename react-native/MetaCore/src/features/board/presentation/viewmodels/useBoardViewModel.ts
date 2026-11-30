@@ -29,13 +29,23 @@ export function useBoardViewModel(
   const [history, setHistory] = useState<History>(initial);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
+  const [board, setBoard] = useState({ projectId, roomId, repository });
+
+  if (
+    board.projectId !== projectId ||
+    board.roomId !== roomId ||
+    board.repository !== repository
+  ) {
+    setBoard({ projectId, roomId, repository });
+    setHistory(initial);
+    setLoaded(false);
+    setError('');
+  }
 
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     let active = true;
-
-    setLoaded(false);
 
     void repository.readBoard(projectId, roomId)
       .then(items => {

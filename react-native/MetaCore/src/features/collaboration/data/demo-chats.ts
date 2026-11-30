@@ -27,7 +27,7 @@ export const initialMessages: ChatMessage[] = [
     id: 'demo-m1',
     roomId: 'demo-private-maria',
     senderId: 'u2',
-    text: '¡Hola! ¿Cómo va el diseño de MyDailyPet?',
+    text: '¡Hola! ¿Cómo va el diseño del proyecto?',
     sentAt: '2026-11-09T16:01:00.000Z',
   },
   {
